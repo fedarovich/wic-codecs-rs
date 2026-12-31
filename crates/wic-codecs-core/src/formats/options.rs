@@ -487,7 +487,11 @@ pub static AVIF: &[O] = &[
         0,
         "Chroma subsampling (0 = 4:4:4, 1 = 4:2:2, 2 = 4:2:0, 3 = 4:0:0 monochrome).",
     ),
-    O::i32("BitDepth", 0, "Bits per sample: 8, 10 or 12. 0 = 8 for 8-bit pixels, 12 for 16-bit pixels."),
+    O::i32(
+        "BitDepth",
+        0,
+        "Bits per sample: 8, 10 or 12. 0 = 8 for 8-bit pixels; for 16-bit pixels 10, or 12 when lossless.",
+    ),
     O::bool("FullRange", true, "Full-range YUV instead of limited (studio) range."),
     O::i32(
         "ColorPrimaries",
@@ -502,12 +506,13 @@ pub static AVIF: &[O] = &[
     O::i32(
         "MatrixCoefficients",
         6,
-        "CICP matrix coefficients (6 = BT.601, 1 = BT.709, 9 = BT.2020, 0 = identity).",
+        "CICP matrix coefficients (6 = BT.601, 1 = BT.709, 9 = BT.2020). The AVIF decoder of Windows reads \
+         every file as 1.",
     ),
     O::u8(
         "ChromaDownsampling",
         0,
-        "RGB to YUV chroma downsampling (0 = automatic, 1 = fastest, 2 = best quality, 3 = average, 4 = sharp YUV).",
+        "RGB to YUV chroma downsampling (0 = automatic, 1 = fastest, 2 = best quality, 3 = average).",
     ),
     O::bool("AutoTiling", true, "Lets the encoder choose the AV1 tiles."),
     O::i32("TileRowsLog2", 0, "log2 of the number of AV1 tile rows, 0 to 6; used when AutoTiling is false."),
@@ -516,11 +521,37 @@ pub static AVIF: &[O] = &[
         0,
         "log2 of the number of AV1 tile columns, 0 to 6; used when AutoTiling is false.",
     ),
-    O::i32("GridCols", 1, "Columns of a grid image: the image is split into independently coded cells."),
-    O::i32("GridRows", 1, "Rows of a grid image."),
+    O::i32(
+        "GridCols",
+        0,
+        "Columns of a grid image, 1 to 256: the image is split into cells that are coded on their own. \
+         0 = one, or cells of 4096 pixels at most for an image wider than 8192.",
+    ),
+    O::i32("GridRows", 0, "Rows of a grid image, 1 to 256; 0 = automatic, as for GridCols."),
     O::bool("PremultiplyAlpha", false, "Stores premultiplied alpha."),
     O::i32("KeyframeInterval", 0, "Largest distance between key frames of an animation; 0 = no limit."),
     O::u32("Timescale", 1000, "Time units per second of an animation; read from the first frame."),
+    O::i32("MinQuantizer", 0, "Smallest quantizer of the color planes, 0 (best) to 63."),
+    O::i32("MaxQuantizer", 63, "Largest quantizer of the color planes, 0 to 63 (worst)."),
+    O::i32("MinQuantizerAlpha", 0, "Smallest quantizer of the alpha plane, 0 (best) to 63."),
+    O::i32("MaxQuantizerAlpha", 63, "Largest quantizer of the alpha plane, 0 to 63 (worst)."),
+    O::u8(
+        "ChromaSamplePosition",
+        0,
+        "Position of subsampled chroma samples (0 = unknown, 1 = vertical, 2 = colocated).",
+    ),
+    O::i32("MaxContentLightLevel", 0, "Content light level (MaxCLL) in cd/m2, 0 to 65535; 0 = not stored."),
+    O::i32(
+        "MaxPicAverageLightLevel",
+        0,
+        "Frame-average light level (MaxPALL) in cd/m2, 0 to 65535; 0 = not stored.",
+    ),
+    O::u8("Rotation", 0, "Quarter turns anti-clockwise a reader applies to the image, 0 to 3."),
+    O::u8(
+        "Mirror",
+        0,
+        "Mirroring a reader applies after the rotation (0 = none, 1 = top and bottom exchanged, 2 = left and right).",
+    ),
     O::str(
         "CodecSpecificOptions",
         "",

@@ -11,6 +11,7 @@ pub(crate) fn open_decoder(format: FormatId, source: Box<dyn Source>) -> Result<
         FormatId::JpegXl => wic_codec_jxl::open(source),
         FormatId::Jpeg2000 => wic_codec_jp2::open(source),
         FormatId::JpegXr => wic_codec_jxr::open(source),
+        FormatId::Avif => wic_codec_avif::open(source),
         _ => Err(Error::unsupported(format!("the {format:?} decoder is not part of this build"))),
     }
 }
@@ -23,6 +24,7 @@ pub(crate) fn create_encoder(format: FormatId, sink: Box<dyn Sink>) -> Result<Bo
         FormatId::JpegXl => wic_codec_jxl::create(sink),
         FormatId::Jpeg2000 => wic_codec_jp2::create(sink),
         FormatId::JpegXr => wic_codec_jxr::create(sink),
+        FormatId::Avif => wic_codec_avif::create(sink),
         _ => Err(Error::unsupported(format!("the {format:?} encoder is not part of this build"))),
     }
 }
