@@ -19,7 +19,7 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Task {
-    /// Builds the native image libraries with vcpkg into `vcpkg_installed/<triplet>`.
+    /// Builds the native image libraries with vcpkg into `vcpkg_installed/<arch>/<triplet>`.
     Deps(deps::DepsArgs),
 }
 

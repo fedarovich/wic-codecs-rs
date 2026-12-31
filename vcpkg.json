@@ -1,0 +1,46 @@
+{
+  "name": "wic-codecs-rs",
+  "version-string": "0",
+  "description": "Native image libraries the WIC codecs link statically.",
+  "builtin-baseline": "e9adee4ffe1961b5fcb1376b7c330f996067612b",
+  "dependencies": [
+    "libjpeg-turbo",
+    {
+      "name": "libwebp",
+      "default-features": false,
+      "features": [
+        "libwebpmux",
+        "nearlossless",
+        "simd"
+      ]
+    },
+    "libjxl",
+    "openjpeg",
+    "jxrlib",
+    {
+      "name": "libavif",
+      "features": [
+        "aom",
+        "dav1d"
+      ]
+    }
+  ],
+  "features": {
+    "heic": {
+      "description": "HEIC and the other HEIF payloads: libheif with libde265 (HEVC decoder) and Kvazaar (HEVC encoder). No x265.",
+      "dependencies": [
+        {
+          "name": "libheif",
+          "default-features": false,
+          "features": [
+            "iso23001-17",
+            "jpeg",
+            "kvazaar",
+            "libde265",
+            "openjpeg"
+          ]
+        }
+      ]
+    }
+  }
+}

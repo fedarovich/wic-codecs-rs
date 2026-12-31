@@ -1,7 +1,7 @@
 //! `cargo xtask deps`: builds the native image libraries with vcpkg.
 //!
 //! The libraries are described by `vcpkg.json` at the root of the repository and built for the triplets in
-//! `triplets/`: static libraries with the static C runtime. They are installed into `vcpkg_installed/<triplet>`,
+//! `triplets/`: static libraries with the static C runtime. They are installed into `vcpkg_installed/<arch>/<triplet>`,
 //! where the build scripts of the `*-sys` crates look for them.
 
 use std::path::PathBuf;
@@ -37,7 +37,9 @@ pub(crate) fn run_task(architectures: &[Arch], no_heic: bool) -> TaskResult {
             .arg(format!("--triplet={}", arch.triplet()))
             // Build tools that run on this machine use the same kind of triplet, so nothing is built twice
             .arg(format!("--host-triplet={host}"))
-            .arg("--x-install-root=vcpkg_installed");
+            // One install root per architecture: in manifest mode vcpkg removes from a root whatever the
+            // triplet it is asked for does not need, the libraries of the other architectures included
+            .arg(format!("--x-install-root=vcpkg_installed/{}", arch.name()));
         if !no_heic {
             command.arg("--x-feature=heic");
         }
@@ -55,7 +57,7 @@ pub(crate) fn run(args: &DepsArgs) -> TaskResult {
 /// Returns the directory the libraries of an architecture are installed into.
 #[allow(dead_code, reason = "used by the tasks that follow")]
 pub(crate) fn installed_dir(arch: Arch) -> PathBuf {
-    repo_root().join("vcpkg_installed").join(arch.triplet())
+    repo_root().join("vcpkg_installed").join(arch.name()).join(arch.triplet())
 }
 
 /// Finds vcpkg: `%VCPKG_ROOT%`, `%VCPKG_INSTALLATION_ROOT%` (GitHub runners), then the copy that comes with
