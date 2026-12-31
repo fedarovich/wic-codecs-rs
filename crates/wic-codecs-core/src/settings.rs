@@ -75,7 +75,7 @@ mod tests {
         assert!(settings.memory_limit >= 1 << 30);
         assert_eq!(Settings::default_threads(0), 1);
         assert_eq!(Settings::default_threads(64), 8);
-        assert_eq!(Settings::default_memory_limit(16 << 30) <= 8 << 30, true);
+        assert!(Settings::default_memory_limit(16 << 30) <= 8 << 30);
     }
 
     #[test]

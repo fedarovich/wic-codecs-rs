@@ -147,12 +147,11 @@ fn from_number(number: f64, target: OptionType) -> Option<OptionValue> {
     let whole = number.fract() == 0.0;
     match target {
         OptionType::Bool => Some(OptionValue::Bool(number != 0.0)),
-        OptionType::U8 => (whole && (0.0..=255.0).contains(&number)).then(|| OptionValue::U8(number as u8)),
+        OptionType::U8 => (whole && (0.0..=255.0).contains(&number)).then_some(OptionValue::U8(number as u8)),
         OptionType::I32 => (whole && (f64::from(i32::MIN)..=f64::from(i32::MAX)).contains(&number))
-            .then(|| OptionValue::I32(number as i32)),
-        OptionType::U32 => {
-            (whole && (0.0..=f64::from(u32::MAX)).contains(&number)).then(|| OptionValue::U32(number as u32))
-        }
+            .then_some(OptionValue::I32(number as i32)),
+        OptionType::U32 => (whole && (0.0..=f64::from(u32::MAX)).contains(&number))
+            .then_some(OptionValue::U32(number as u32)),
         OptionType::F32 => Some(OptionValue::F32(number as f32)),
         OptionType::Str => Some(OptionValue::Str(number.to_string())),
     }

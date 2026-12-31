@@ -1,0 +1,3 @@
+# Tests fail by panicking
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true

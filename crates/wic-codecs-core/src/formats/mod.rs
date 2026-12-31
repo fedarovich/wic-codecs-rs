@@ -16,7 +16,7 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 // Every identifier of the project is one GUID whose third and fourth byte say what it names:
 // 5752KKFF-C462-495D-95EB-C7EB4D4158AB, KK the kind and FF the number of the format.
-const GUID_BASE: u128 = 0x5752_0000_C462_495D_95EB_C7EB4D4158AB;
+const GUID_BASE: u128 = 0x57520000_C462_495D_95EB_C7EB4D4158AB;
 
 const KIND_DECODER: u8 = 0x01;
 const KIND_ENCODER: u8 = 0x02;
