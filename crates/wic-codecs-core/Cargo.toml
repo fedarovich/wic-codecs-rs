@@ -1,0 +1,16 @@
+[package]
+name = "wic-codecs-core"
+description = "What the WIC codecs share: pixel formats, the codec traits, encoder options, the format table and the registration model."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+thiserror = { workspace = true }
+
+[lints]
+workspace = true
