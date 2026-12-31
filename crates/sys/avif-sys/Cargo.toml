@@ -1,0 +1,18 @@
+[package]
+name = "wcr-avif-sys"
+description = "Raw bindings to libavif with dav1d and libaom."
+links = "wcr_avif"
+build = "build.rs"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lib]
+name = "avif_sys"
+
+# Generated declarations: the lints of the workspace do not apply
+[lints]

@@ -1,0 +1,18 @@
+[package]
+name = "wcr-jpeg-sys"
+description = "Raw bindings to libjpeg-turbo (the libjpeg API, 8-, 12- and 16-bit samples)."
+links = "wcr_jpeg"
+build = "build.rs"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lib]
+name = "jpeg_sys"
+
+# Generated declarations: the lints of the workspace do not apply
+[lints]

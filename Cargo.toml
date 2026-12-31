@@ -1,6 +1,17 @@
 [workspace]
 resolver = "3"
-members = ["crates/wic-codecs-core", "xtask"]
+members = [
+    "crates/wic-codecs-core",
+    "crates/sys/jpeg-sys",
+    "crates/sys/webp-sys",
+    "crates/sys/jxl-sys",
+    "crates/sys/openjpeg-sys",
+    "crates/sys/jxr-sys",
+    "crates/sys/avif-sys",
+    "crates/sys/heif-sys",
+    "tools/gen-bindings",
+    "xtask",
+]
 
 [workspace.package]
 version = "0.1.0"

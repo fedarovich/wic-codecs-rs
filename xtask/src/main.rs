@@ -2,6 +2,7 @@
 //!
 //! Run them with `cargo xtask <task>`; `cargo xtask --help` lists them.
 
+mod bindgen;
 mod deps;
 mod util;
 
@@ -21,6 +22,8 @@ struct Cli {
 enum Task {
     /// Builds the native image libraries with vcpkg into `vcpkg_installed/<arch>/<triplet>`.
     Deps(deps::DepsArgs),
+    /// Regenerates the FFI declarations of the `*-sys` crates from the headers of the native libraries.
+    Bindgen(bindgen::BindgenArgs),
 }
 
 /// A processor architecture the codecs are built for.
@@ -77,6 +80,7 @@ fn main() -> ExitCode {
     let cli = Cli::parse();
     let result = match cli.task {
         Task::Deps(args) => deps::run(&args),
+        Task::Bindgen(args) => bindgen::run(&args),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,

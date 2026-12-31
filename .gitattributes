@@ -1,0 +1,12 @@
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.webp binary
+*.jxl binary
+*.jp2 binary
+*.j2k binary
+*.jxr binary
+*.avif binary
+*.heic binary
+*.icc binary
+*.rtf text eol=crlf
