@@ -22,6 +22,7 @@ mod settings;
 pub mod convert;
 pub mod formats;
 pub mod registration;
+pub mod testing;
 
 pub use codec::{
     Access, AnimationInfo, ContainerInfo, DecodeRequest, Decoder, Encoder, FrameInfo, FrameParams, Metadata,

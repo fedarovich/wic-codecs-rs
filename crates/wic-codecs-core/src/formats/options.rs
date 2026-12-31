@@ -31,8 +31,8 @@ pub static JPEG: &[O] = &[
     O::bool("Progressive", false, "Progressive JPEG."),
     O::bool(
         "OptimizeCoding",
-        true,
-        "Computes Huffman tables for the image instead of using the standard ones.",
+        false,
+        "Computes Huffman tables for the image instead of using the standard ones: smaller files, but the whole image is held in memory.",
     ),
     O::bool("ArithmeticCoding", false, "Arithmetic entropy coding instead of Huffman coding."),
     O::i32("RestartInterval", 0, "MCUs between restart markers; 0 = none."),

@@ -2,6 +2,7 @@
 resolver = "3"
 members = [
     "crates/wic-codecs-core",
+    "crates/wic-codecs",
     "crates/sys/jpeg-sys",
     "crates/sys/webp-sys",
     "crates/sys/jxl-sys",

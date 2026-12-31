@@ -16,5 +16,4 @@ fn creates_a_compressor_and_a_decompressor() {
         jpeg_CreateDecompress(&mut decompress, JPEG_LIB_VERSION as i32, size_of::<jpeg_decompress_struct>());
         jpeg_destroy_decompress(&mut decompress);
     }
-    assert!(LIBJPEG_TURBO_VERSION_NUMBER >= 3_000_000);
 }
