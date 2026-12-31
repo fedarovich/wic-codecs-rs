@@ -7,6 +7,7 @@ use wic_codecs_core::{Decoder, Encoder, Error, Result, Sink, Source};
 pub(crate) fn open_decoder(format: FormatId, source: Box<dyn Source>) -> Result<Box<dyn Decoder>> {
     match format {
         FormatId::Jpeg => wic_codec_jpeg::open(source),
+        FormatId::WebP => wic_codec_webp::open(source),
         _ => Err(Error::unsupported(format!("the {format:?} decoder is not part of this build"))),
     }
 }
@@ -15,6 +16,7 @@ pub(crate) fn open_decoder(format: FormatId, source: Box<dyn Source>) -> Result<
 pub(crate) fn create_encoder(format: FormatId, sink: Box<dyn Sink>) -> Result<Box<dyn Encoder>> {
     match format {
         FormatId::Jpeg => wic_codec_jpeg::create(sink),
+        FormatId::WebP => wic_codec_webp::create(sink),
         _ => Err(Error::unsupported(format!("the {format:?} encoder is not part of this build"))),
     }
 }

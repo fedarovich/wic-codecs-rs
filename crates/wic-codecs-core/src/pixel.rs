@@ -228,9 +228,13 @@ impl PixelFormat {
     }
 
     /// Returns the number of bytes a row of `width` pixels takes, without padding.
+    ///
+    /// A row that does not fit the address space (possible in a 32-bit process) counts as `usize::MAX` bytes,
+    /// so that every check of a size against a buffer or a limit fails instead of wrapping around.
     #[must_use]
     pub const fn row_bytes(self, width: u32) -> usize {
-        (width as usize * self.bits_per_pixel() as usize).div_ceil(8)
+        let bytes = (width as u64 * self.bits_per_pixel() as u64).div_ceil(8);
+        if bytes > usize::MAX as u64 { usize::MAX } else { bytes as usize }
     }
 
     /// Returns whether the format has an alpha channel.

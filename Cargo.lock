@@ -415,11 +415,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "wic-codec-webp"
+version = "0.1.0"
+dependencies = [
+ "wcr-webp-sys",
+ "wic-codecs-core",
+]
+
+[[package]]
 name = "wic-codecs"
 version = "0.1.0"
 dependencies = [
  "tracelogging",
  "wic-codec-jpeg",
+ "wic-codec-webp",
  "wic-codecs-core",
  "windows",
  "windows-core",
