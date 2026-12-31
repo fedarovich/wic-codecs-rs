@@ -291,13 +291,13 @@ pub static JPEG_XL: &[O] = &[
 pub static JPEG_2000: &[O] = &[
     O::bool(
         "Lossless",
-        true,
-        "Reversible compression (5/3 wavelet). With CompressionRatios or QualityLayers the file can still be lossy.",
+        false,
+        "Reversible compression (5/3 wavelet), exact unless CompressionRatios or QualityLayers leave part of it out.",
     ),
     O::f32(
         "ImageQuality",
         0.9,
-        "Quality of lossy compression, 0 to 1, when Lossless is false and no layers are given.",
+        "Quality of lossy compression, 0 to 1, when Lossless is false and no layers are given: the signal-to-noise ratio aimed at goes from 24 dB to 48 dB, and 1 keeps all the wavelet gives.",
     ),
     O::str(
         "CompressionRatios",
@@ -310,7 +310,11 @@ pub static JPEG_2000: &[O] = &[
         "PSNR in dB per quality layer, increasing, separated by commas (\"30,40,50\"; 0 = lossless). Takes precedence over CompressionRatios.",
     ),
     O::u8("Container", 0, "File format (0 = JP2 file, 1 = bare codestream; metadata needs JP2)."),
-    O::i32("NumResolutions", 6, "Number of resolution levels (wavelet decompositions + 1), 1 to 33."),
+    O::i32(
+        "NumResolutions",
+        6,
+        "Number of resolution levels (wavelet decompositions + 1), 1 to 32; fewer by default for tiles too small for 6.",
+    ),
     O::i32("CodeBlockWidth", 64, "Code-block width, a power of two from 4 to 1024."),
     O::i32(
         "CodeBlockHeight",
@@ -318,7 +322,11 @@ pub static JPEG_2000: &[O] = &[
         "Code-block height, a power of two from 4 to 1024; width * height at most 4096.",
     ),
     O::u8("ProgressionOrder", 0, "Progression order (0 = LRCP, 1 = RLCP, 2 = RPCL, 3 = PCRL, 4 = CPRL)."),
-    O::i32("TileWidth", 0, "Tile width; 0 = one tile for images up to 16 megapixels, 2048 otherwise."),
+    O::i32(
+        "TileWidth",
+        0,
+        "Tile width; 0 = one tile for images up to 16 megapixels, tiles of 2048 otherwise. Tiles bound the memory encoding takes.",
+    ),
     O::i32("TileHeight", 0, "Tile height; 0 = as TileWidth."),
     O::str(
         "PrecinctSizes",
@@ -333,8 +341,12 @@ pub static JPEG_2000: &[O] = &[
     O::bool("Sop", false, "Writes SOP markers before each packet."),
     O::bool("Eph", false, "Writes EPH markers after each packet header."),
     O::i32("MultiComponentTransform", -1, "Multi-component transform (-1 = on for RGB, 0 = off, 1 = on)."),
-    O::i32("SubsamplingX", 1, "Horizontal subsampling of the image grid."),
-    O::i32("SubsamplingY", 1, "Vertical subsampling of the image grid."),
+    O::i32(
+        "SubsamplingX",
+        1,
+        "Horizontal step of the samples on the image grid, 1 to 255; tile sizes are in units of the grid.",
+    ),
+    O::i32("SubsamplingY", 1, "Vertical step of the samples on the image grid, 1 to 255."),
     O::u8(
         "TilePartDivision",
         0,
@@ -348,6 +360,15 @@ pub static JPEG_2000: &[O] = &[
         0,
         "Rsiz capabilities (0 = none, 3 = Cinema 2K, 4 = Cinema 4K, ...: the OPJ_PROFILE_* values).",
     ),
+    O::i32(
+        "BitDepth",
+        0,
+        "Bits of a sample in the file, 1 to 16; 0 = those of the pixel format. Samples are scaled to it.",
+    ),
+    O::i32("RoiComponent", -1, "Component of the region of interest; -1 = none."),
+    O::i32("RoiShift", 0, "Upshift of the region of interest, 0 to 37."),
+    O::i32("MaxComponentSize", 0, "Most bytes of a component in the codestream; 0 = no limit."),
+    O::i32("MaxCodestreamSize", 0, "Most bytes of the codestream; 0 = no limit."),
     O::str("Comment", "", "Comment stored in the codestream; empty = that of the library."),
 ];
 

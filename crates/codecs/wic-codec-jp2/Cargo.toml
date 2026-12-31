@@ -1,0 +1,17 @@
+[package]
+name = "wic-codec-jp2"
+description = "The JPEG 2000 backend of the WIC codecs, on OpenJPEG."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+wic-codecs-core = { path = "../../wic-codecs-core" }
+wcr-openjpeg-sys = { path = "../../sys/openjpeg-sys" }
+
+[lints]
+workspace = true
