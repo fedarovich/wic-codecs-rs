@@ -55,7 +55,6 @@ pub(crate) fn run(args: &DepsArgs) -> TaskResult {
 }
 
 /// Returns the directory the libraries of an architecture are installed into.
-#[allow(dead_code, reason = "used by the tasks that follow")]
 pub(crate) fn installed_dir(arch: Arch) -> PathBuf {
     repo_root().join("vcpkg_installed").join(arch.name()).join(arch.triplet())
 }

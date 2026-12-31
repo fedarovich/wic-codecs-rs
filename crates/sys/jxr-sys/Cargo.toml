@@ -1,0 +1,18 @@
+[package]
+name = "wcr-jxr-sys"
+description = "Raw bindings to jxrlib (JPEG XR)."
+links = "wcr_jxr"
+build = "build.rs"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lib]
+name = "jxr_sys"
+
+# Generated declarations: the lints of the workspace do not apply
+[lints]

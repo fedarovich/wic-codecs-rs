@@ -1,0 +1,18 @@
+[package]
+name = "wcr-heif-sys"
+description = "Raw bindings to libheif with libde265 and Kvazaar."
+links = "wcr_heif"
+build = "build.rs"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lib]
+name = "heif_sys"
+
+# Generated declarations: the lints of the workspace do not apply
+[lints]
