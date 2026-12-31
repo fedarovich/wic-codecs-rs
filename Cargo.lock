@@ -407,6 +407,14 @@ name = "wcr-webp-sys"
 version = "0.1.0"
 
 [[package]]
+name = "wic-codec-jp2"
+version = "0.1.0"
+dependencies = [
+ "wcr-openjpeg-sys",
+ "wic-codecs-core",
+]
+
+[[package]]
 name = "wic-codec-jpeg"
 version = "0.1.0"
 dependencies = [
@@ -435,6 +443,7 @@ name = "wic-codecs"
 version = "0.1.0"
 dependencies = [
  "tracelogging",
+ "wic-codec-jp2",
  "wic-codec-jpeg",
  "wic-codec-jxl",
  "wic-codec-webp",

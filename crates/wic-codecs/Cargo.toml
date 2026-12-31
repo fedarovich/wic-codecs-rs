@@ -17,6 +17,7 @@ crate-type = ["cdylib", "rlib"]
 wic-codecs-core = { path = "../wic-codecs-core" }
 wic-codec-jpeg = { path = "../codecs/wic-codec-jpeg" }
 wic-codec-webp = { path = "../codecs/wic-codec-webp" }
+wic-codec-jp2 = { path = "../codecs/wic-codec-jp2" }
 wic-codec-jxl = { path = "../codecs/wic-codec-jxl" }
 windows = { version = "0.101", features = [
     "Win32_Graphics_Imaging",
