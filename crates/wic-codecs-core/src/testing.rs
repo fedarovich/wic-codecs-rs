@@ -109,6 +109,10 @@ pub fn unpack(format: PixelFormat, pixels: &[u8], stride: usize, width: u32, hei
     for row in 0..height as usize {
         let line = &pixels[row * stride..row * stride + format.row_bytes(width)];
         for x in 0..width as usize {
+            if format.color() == ColorModel::Rgbe {
+                unpack_word(format, &line[x * 4..], &mut values);
+                continue;
+            }
             match format.sample() {
                 Sample::Bit => values.push(f64::from((line[x / 8] >> (7 - x % 8)) & 1)),
                 Sample::U8 => {
@@ -164,6 +168,8 @@ fn unpack_word(format: PixelFormat, bytes: &[u8], values: &mut Vec<f64>) {
     if format.color() == ColorModel::Rgbe {
         let scale = if bytes[3] == 0 { 0.0 } else { 2f64.powi(i32::from(bytes[3]) - 136) };
         values.extend(bytes[..3].iter().map(|&mantissa| f64::from(mantissa) * scale));
+        // The exponent is not a channel: it counts as one that is always the same
+        values.push(0.0);
         return;
     }
     let mut word = if format.bytes_per_pixel() == 2 {
@@ -193,6 +199,10 @@ pub fn pack(format: PixelFormat, values: &[f64], width: u32, height: u32) -> Vec
         let line = &mut pixels[row * stride..(row + 1) * stride];
         for x in 0..width as usize {
             let pixel = &values[(row * width as usize + x) * channels..][..channels];
+            if format.color() == ColorModel::Rgbe {
+                pack_word(format, pixel, &mut line[x * 4..]);
+                continue;
+            }
             match format.sample() {
                 Sample::Bit => line[x / 8] |= u8::from(pixel[0] >= 0.5) << (7 - x % 8),
                 Sample::U8 => {
@@ -233,7 +243,7 @@ pub fn pack(format: PixelFormat, values: &[f64], width: u32, height: u32) -> Vec
 
 fn pack_word(format: PixelFormat, pixel: &[f64], out: &mut [u8]) {
     if format.color() == ColorModel::Rgbe {
-        let largest = pixel.iter().copied().fold(0.0, f64::max);
+        let largest = pixel[..3].iter().copied().fold(0.0, f64::max);
         if largest < 1e-32 {
             out[..4].fill(0);
             return;
@@ -487,7 +497,11 @@ pub fn check_partial_decoding(open: OpenDecoder, file: &[u8], index: u32, format
     // A rectangle from the middle, into rows wider than the pixels; x is a multiple of 8 so that formats
     // with pixels smaller than a byte start at a byte
     let x = (width / 3) & !7;
-    let rect = Rect { x, y: height / 3, width: (width - x).div_ceil(2), height: (height / 2).max(1) };
+    let mut rect = Rect { x, y: height / 3, width: (width - x).div_ceil(2), height: (height / 2).max(1) };
+    if format.bytes_per_pixel() == 0 && rect.width > 8 {
+        // And end at one: the bits after the last pixel of a row belong to nobody
+        rect.width &= !7;
+    }
     let (out, stride) = read(rect, 5);
     for line in out.chunks(stride).take(rect.height as usize - 1) {
         assert_eq!(&line[format.row_bytes(rect.width)..], &[0xA5; 5], "the padding of a row was written to");

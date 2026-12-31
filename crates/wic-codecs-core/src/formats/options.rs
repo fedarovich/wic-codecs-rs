@@ -395,12 +395,12 @@ pub static JPEG_XR: &[O] = &[
     O::i32(
         "HorizontalTileSlices",
         0,
-        "Number of horizontal tile divisions, 0 to 4095; 0 = one tile per 256 macroblocks at most.",
+        "Number of horizontal divisions into tiles, 0 to 4095; when not set, one for every 256 rows.",
     ),
     O::i32(
         "VerticalTileSlices",
         0,
-        "Number of vertical tile divisions, 0 to 4095; 0 = one tile per 256 macroblocks at most.",
+        "Number of vertical divisions into tiles, 0 to 4095; when not set, one for every 256 columns.",
     ),
     O::bool("FrequencyOrder", true, "Orders the file by frequency band (progressive) instead of spatially."),
     O::bool(
@@ -415,6 +415,65 @@ pub static JPEG_XR: &[O] = &[
         "Frequency bands stored (0 = all, 1 = no flexbits, 2 = no high-pass, 3 = DC only).",
     ),
     O::u8("TrimFlexBits", 0, "Flexbits dropped, 0 to 15."),
+    O::bool(
+        "ProgressiveMode",
+        false,
+        "With FrequencyOrder, writes each frequency band of a tile as a packet of its own.",
+    ),
+    O::u8(
+        "QualityLowPass",
+        0,
+        "Quantization of the low-pass band of the luma; 0 = as Quality. With UseCodecOptions.",
+    ),
+    O::u8(
+        "QualityHighPass",
+        0,
+        "Quantization of the high-pass band of the luma; 0 = as Quality. With UseCodecOptions.",
+    ),
+    O::u8("QualityU", 0, "Quantization of the first chroma channel; 0 = as Quality. With UseCodecOptions."),
+    O::u8("QualityULowPass", 0, "Quantization of its low-pass band; 0 = as QualityU. With UseCodecOptions."),
+    O::u8(
+        "QualityUHighPass",
+        0,
+        "Quantization of its high-pass band; 0 = as QualityU. With UseCodecOptions.",
+    ),
+    O::u8("QualityV", 0, "Quantization of the second chroma channel; 0 = as Quality. With UseCodecOptions."),
+    O::u8("QualityVLowPass", 0, "Quantization of its low-pass band; 0 = as QualityV. With UseCodecOptions."),
+    O::u8(
+        "QualityVHighPass",
+        0,
+        "Quantization of its high-pass band; 0 = as QualityV. With UseCodecOptions.",
+    ),
+    O::str(
+        "TileColumnWidths",
+        "",
+        "Widths of the tile columns in macroblocks of 16 pixels, separated by commas; the last column takes \
+         what is left. Instead of VerticalTileSlices.",
+    ),
+    O::str(
+        "TileRowHeights",
+        "",
+        "Heights of the tile rows in macroblocks of 16 pixels, separated by commas; the last row takes what \
+         is left. Instead of HorizontalTileSlices.",
+    ),
+    O::bool(
+        "HardTileBoundaries",
+        false,
+        "Does not filter across the edges of tiles. The JPEG XR decoder of Windows does not read such files exactly.",
+    ),
+    O::u8(
+        "FloatMantissaBits",
+        13,
+        "Bits of the mantissa kept of 32-bit float samples, 1 to 23; they are never stored whole.",
+    ),
+    O::i32("FloatExponentBias", 4, "Exponent bias of 32-bit float samples, -127 to 127."),
+    O::u8(
+        "FixedPointShift",
+        0,
+        "Low bits dropped from 16 and 32-bit fixed-point samples, 0 to 31; 0 = none of 16-bit samples and \
+         10 of 32-bit ones, which are never stored whole.",
+    ),
+    O::bool("UnscaledArithmetic", false, "Keeps the library from scaling samples up before the transform."),
 ];
 
 /// The options of the AVIF encoder (libavif, `avifEncoder`, with libaom).

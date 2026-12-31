@@ -19,6 +19,7 @@ wic-codec-jpeg = { path = "../codecs/wic-codec-jpeg" }
 wic-codec-webp = { path = "../codecs/wic-codec-webp" }
 wic-codec-jp2 = { path = "../codecs/wic-codec-jp2" }
 wic-codec-jxl = { path = "../codecs/wic-codec-jxl" }
+wic-codec-jxr = { path = "../codecs/wic-codec-jxr" }
 windows = { version = "0.101", features = [
     "Win32_Graphics_Imaging",
     "Win32_System_Com",
