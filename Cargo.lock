@@ -415,6 +415,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "wic-codec-jxl"
+version = "0.1.0"
+dependencies = [
+ "wcr-jxl-sys",
+ "wic-codecs-core",
+]
+
+[[package]]
 name = "wic-codec-webp"
 version = "0.1.0"
 dependencies = [
@@ -428,6 +436,7 @@ version = "0.1.0"
 dependencies = [
  "tracelogging",
  "wic-codec-jpeg",
+ "wic-codec-jxl",
  "wic-codec-webp",
  "wic-codecs-core",
  "windows",

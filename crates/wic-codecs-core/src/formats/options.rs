@@ -265,7 +265,22 @@ pub static JPEG_XL: &[O] = &[
     O::i32(
         "DisablePerceptualHeuristics",
         -1,
-        "Turns off perceptual optimizations (-1 = default, 0 = off, 1 = on).",
+        "Turns off perceptual optimizations (-1 = default, 0 = off, 1 = on). On in the first frame, it stores the original colors as ColorEncoding = 1 does.",
+    ),
+    O::i32(
+        "FrameIndexBox",
+        -1,
+        "Stores an index of the frames, for seeking in an animation (-1 = default, 0 = off, 1 = on).",
+    ),
+    O::f32(
+        "IntensityTarget",
+        0.0,
+        "Brightness of the brightest pixel in nits, read from the first frame; 0 = chosen by the encoder.",
+    ),
+    O::bool(
+        "CompressBoxes",
+        false,
+        "Compresses the EXIF and XMP boxes with Brotli; read from the first frame.",
     ),
     FRAME_DURATION_OPTION,
     LOOP_COUNT_OPTION,

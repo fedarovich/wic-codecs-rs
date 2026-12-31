@@ -8,6 +8,7 @@ pub(crate) fn open_decoder(format: FormatId, source: Box<dyn Source>) -> Result<
     match format {
         FormatId::Jpeg => wic_codec_jpeg::open(source),
         FormatId::WebP => wic_codec_webp::open(source),
+        FormatId::JpegXl => wic_codec_jxl::open(source),
         _ => Err(Error::unsupported(format!("the {format:?} decoder is not part of this build"))),
     }
 }
@@ -17,6 +18,7 @@ pub(crate) fn create_encoder(format: FormatId, sink: Box<dyn Sink>) -> Result<Bo
     match format {
         FormatId::Jpeg => wic_codec_jpeg::create(sink),
         FormatId::WebP => wic_codec_webp::create(sink),
+        FormatId::JpegXl => wic_codec_jxl::create(sink),
         _ => Err(Error::unsupported(format!("the {format:?} encoder is not part of this build"))),
     }
 }
