@@ -5,12 +5,16 @@ use wic_codecs_core::{Decoder, Encoder, Error, Result, Sink, Source};
 
 /// Opens a file with the decoder of a format. The header is read; pixels are not.
 pub(crate) fn open_decoder(format: FormatId, source: Box<dyn Source>) -> Result<Box<dyn Decoder>> {
-    let _ = source;
-    Err(Error::unsupported(format!("the {format:?} decoder is not part of this build")))
+    match format {
+        FormatId::Jpeg => wic_codec_jpeg::open(source),
+        _ => Err(Error::unsupported(format!("the {format:?} decoder is not part of this build"))),
+    }
 }
 
 /// Creates the encoder of a format over a sink.
 pub(crate) fn create_encoder(format: FormatId, sink: Box<dyn Sink>) -> Result<Box<dyn Encoder>> {
-    let _ = sink;
-    Err(Error::unsupported(format!("the {format:?} encoder is not part of this build")))
+    match format {
+        FormatId::Jpeg => wic_codec_jpeg::create(sink),
+        _ => Err(Error::unsupported(format!("the {format:?} encoder is not part of this build"))),
+    }
 }
