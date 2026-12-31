@@ -407,10 +407,19 @@ name = "wcr-webp-sys"
 version = "0.1.0"
 
 [[package]]
+name = "wic-codec-jpeg"
+version = "0.1.0"
+dependencies = [
+ "wcr-jpeg-sys",
+ "wic-codecs-core",
+]
+
+[[package]]
 name = "wic-codecs"
 version = "0.1.0"
 dependencies = [
  "tracelogging",
+ "wic-codec-jpeg",
  "wic-codecs-core",
  "windows",
  "windows-core",
@@ -421,6 +430,16 @@ name = "wic-codecs-core"
 version = "0.1.0"
 dependencies = [
  "thiserror",
+]
+
+[[package]]
+name = "wic-codecs-tests"
+version = "0.1.0"
+dependencies = [
+ "wic-codecs",
+ "wic-codecs-core",
+ "windows",
+ "windows-core",
 ]
 
 [[package]]

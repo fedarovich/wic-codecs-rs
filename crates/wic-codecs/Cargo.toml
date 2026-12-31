@@ -15,6 +15,7 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 wic-codecs-core = { path = "../wic-codecs-core" }
+wic-codec-jpeg = { path = "../codecs/wic-codec-jpeg" }
 windows = { version = "0.101", features = [
     "Win32_Graphics_Imaging",
     "Win32_System_Com",
