@@ -7,7 +7,6 @@ use std::time::Instant;
 use wic_codecs_core::formats::Format;
 use wic_codecs_core::{
     Access, DecodeRequest, Decoder, Error, FrameInfo, PixelBuffer, PixelFormat, Rect, Settings,
-    checked_image_size,
 };
 use windows::Win32::Foundation::{E_INVALIDARG, E_POINTER};
 use windows::Win32::Graphics::Imaging::{
@@ -81,13 +80,19 @@ impl Shared {
             // as an application that reads in bands will come back for the rest
             if !cached {
                 *cache = None;
-                let bytes = checked_image_size(size.0, size.1, format)? as u64;
+                let bytes = (format.row_bytes(size.0) as u64).saturating_mul(u64::from(size.1));
                 if bytes > Settings::get().memory_limit {
-                    return Err(Error::TooLarge(format!(
-                        "reading a part of this {}x{} frame takes a copy of {bytes} bytes, more than the memory limit",
-                        size.0, size.1
-                    ))
-                    .into());
+                    // No room for a copy: a decoder that can pick the rectangle out of the frame as it
+                    // decodes does that, each time anew, which is slow and works
+                    let request = DecodeRequest { scaled_width: size.0, scaled_height: size.1, rect, format };
+                    return match decoder.decode(index, &request, out, stride) {
+                        Err(Error::InvalidArgument(_)) => Err(Error::TooLarge(format!(
+                            "reading a part of this {}x{} frame takes a copy of {bytes} bytes, more than the memory limit",
+                            size.0, size.1
+                        ))
+                        .into()),
+                        result => Ok(result?),
+                    };
                 }
                 let mut pixels = PixelBuffer::new(size.0, size.1, format)?;
                 let pixel_stride = pixels.stride();
