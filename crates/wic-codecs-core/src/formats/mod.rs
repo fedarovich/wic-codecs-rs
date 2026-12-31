@@ -466,7 +466,6 @@ static JXR_FORMATS: &[PixelFormat] = &[
     P::Rgb48Half,
     P::Rgb64Half,
     P::Rgba64Half,
-    P::Prgba64Half,
     P::Gray32Float,
     P::Rgb96Float,
     P::Rgb128Float,
