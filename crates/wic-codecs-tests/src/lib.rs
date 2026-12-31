@@ -19,6 +19,7 @@ use windows::Win32::Graphics::Imaging::{
     IWICBitmapFrameEncode, IWICBitmapSource, IWICImagingFactory, WICBitmapEncoderNoCache,
     WICDecodeMetadataCacheOnDemand, WICRect,
 };
+use windows::Win32::Graphics::Imaging::{GUID_VendorMicrosoft, WICConvertBitmapSource};
 use windows::Win32::System::Com::StructuredStorage::{IPropertyBag2, PROPBAG2};
 use windows::Win32::System::Com::{
     CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, IClassFactory, IStream,
@@ -306,4 +307,62 @@ pub fn encode(
 #[must_use]
 pub fn rect(x: i32, y: i32, width: i32, height: i32) -> WICRect {
     WICRect { X: x, Y: y, Width: width, Height: height }
+}
+
+/// Reads a rectangle of a bitmap source into rows without padding.
+pub fn read_rect(source: &IWICBitmapSource, area: &WICRect) -> windows_core::Result<Vec<u8>> {
+    // SAFETY: plain calls with valid pointers; the buffer has the size passed.
+    unsafe {
+        let format = source.GetPixelFormat()?;
+        let format = PixelFormat::from_guid(wic_codecs_core::Guid(format.to_u128()))
+            .unwrap_or_else(|| panic!("the pixel format {format:?} is not one of the codecs"));
+        let stride = format.row_bytes(area.Width as u32);
+        let mut pixels = vec![0u8; stride * area.Height as usize];
+        source.CopyPixels(area, stride as u32, &mut pixels)?;
+        Ok(pixels)
+    }
+}
+
+/// Decodes a frame of a file with a codec that ships with Windows, converted to a pixel format. Returns `None`
+/// when this Windows has no codec for the file.
+#[must_use]
+pub fn system_decode(file: &[u8], index: u32, format: PixelFormat) -> Option<Picture> {
+    let factory = factory();
+    // SAFETY: plain calls with valid arguments.
+    unsafe {
+        let decoder = factory
+            .CreateDecoderFromStream(&stream(file), &GUID_VendorMicrosoft, WICDecodeMetadataCacheOnDemand)
+            .ok()?;
+        let frame = decoder.GetFrame(index).ok()?;
+        let converted = WICConvertBitmapSource(&guid(format.guid()), &frame).ok()?;
+        read_source(&converted).ok()
+    }
+}
+
+/// Encodes a picture with a codec that ships with Windows. Returns `None` when this Windows has no encoder for
+/// the container format.
+#[must_use]
+pub fn system_encode(container: GUID, picture: &Picture) -> Option<Vec<u8>> {
+    let factory = factory();
+    // SAFETY: plain calls with valid arguments; the pixel buffer holds the rows passed.
+    unsafe {
+        let encoder = factory.CreateEncoder(&container, &GUID_VendorMicrosoft).ok()?;
+        let stream = stream(&[]);
+        encoder.Initialize(&stream, WICBitmapEncoderNoCache).ok()?;
+        let mut frame = None;
+        let mut bag = None;
+        encoder.CreateNewFrame(&mut frame, &mut bag).ok()?;
+        let frame = frame?;
+        frame.Initialize(bag.as_ref()).ok()?;
+        frame.SetSize(picture.width, picture.height).ok()?;
+        let mut format = guid(picture.format.guid());
+        frame.SetPixelFormat(&mut format).ok()?;
+        if format != guid(picture.format.guid()) {
+            return None;
+        }
+        frame.WritePixels(picture.height, picture.stride() as u32, &picture.pixels).ok()?;
+        frame.Commit().ok()?;
+        encoder.Commit().ok()?;
+        Some(stream_bytes(&stream))
+    }
 }

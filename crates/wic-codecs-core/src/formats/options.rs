@@ -77,9 +77,18 @@ pub static WEBP: &[O] = &[
         0,
         "Preset applied before the other options (0 = default, 1 = picture, 2 = photo, 3 = drawing, 4 = icon, 5 = text).",
     ),
+    O::i32(
+        "LosslessLevel",
+        -1,
+        "Lossless preset, 0 (fastest) to 9 (smallest): sets Method and ImageQuality for lossless compression; -1 = none.",
+    ),
     O::i32("Method", 4, "Quality/speed trade-off, 0 (fast) to 6 (slower, better)."),
     O::u8("ImageHint", 0, "Hint for the kind of image (0 = default, 1 = picture, 2 = photo, 3 = graph)."),
-    O::i32("TargetSize", 0, "Target size in bytes; 0 = none."),
+    O::i32(
+        "TargetSize",
+        0,
+        "Target size in bytes; 0 = none. Unless Pass is set, six passes are made to approach it.",
+    ),
     O::f32(
         "TargetPsnr",
         0.0,
@@ -98,7 +107,7 @@ pub static WEBP: &[O] = &[
     O::i32(
         "Preprocessing",
         0,
-        "Preprocessing filter (0 = none, 1 = segment-smooth, 2 = pseudo-random dithering).",
+        "Preprocessing filter, a sum of 1 = segment-smooth, 2 = pseudo-random dithering and 4 = sharp RGB to YUV conversion.",
     ),
     O::i32("Partitions", 0, "log2 of the number of token partitions, 0 to 3."),
     O::i32(
@@ -113,7 +122,11 @@ pub static WEBP: &[O] = &[
     ),
     O::bool("MultiThreaded", true, "Encodes on more than one thread when the Threads setting allows it."),
     O::bool("LowMemory", false, "Uses less memory and more processor time."),
-    O::i32("NearLossless", 100, "Near-lossless preprocessing, 0 (most loss) to 100 (off)."),
+    O::i32(
+        "NearLossless",
+        100,
+        "Near-lossless preprocessing, 0 (most loss) to 100 (off). A value below 100 selects lossless compression.",
+    ),
     O::bool("Exact", false, "Keeps the color values of fully transparent pixels."),
     O::bool("UseSharpYuv", false, "Sharp (and slow) RGB to YUV conversion."),
     O::i32("QMin", 0, "Smallest permitted quality factor, 0 to 100."),
@@ -122,7 +135,7 @@ pub static WEBP: &[O] = &[
     LOOP_COUNT_OPTION,
     O::u32(
         "AnimBackgroundColor",
-        0,
+        0xFFFF_FFFF,
         "Background color of the animation canvas, 0xAARRGGBB; read from the first frame.",
     ),
     O::bool(

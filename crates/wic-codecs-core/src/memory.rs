@@ -112,6 +112,14 @@ mod tests {
         assert_eq!(checked_image_size(9, 2, PixelFormat::BlackWhite).unwrap(), 4);
         let huge = checked_image_size(u32::MAX, u32::MAX, PixelFormat::Rgba128Float);
         assert!(matches!(huge, Err(Error::TooLarge(_) | Error::OutOfMemory(_))));
+        // A row alone that is larger than a 32-bit address space
+        let wide = checked_image_size(u32::MAX, 1, PixelFormat::Rgba128Float);
+        if cfg!(target_pointer_width = "32") {
+            assert!(matches!(wide, Err(Error::TooLarge(_) | Error::OutOfMemory(_))));
+        } else {
+            assert_eq!(wide.ok().map(|size| size as u64), Some(u64::from(u32::MAX) * 16));
+        }
+        assert!(PixelFormat::Rgba128Float.row_bytes(u32::MAX) >= u32::MAX as usize);
     }
 
     #[test]
