@@ -10,16 +10,19 @@ use wic_codecs_core::{
 use windows::Win32::Foundation::{E_INVALIDARG, E_POINTER};
 use windows::Win32::Graphics::Imaging::{
     IWICBitmapEncoder, IWICBitmapEncoder_Impl, IWICBitmapEncoderInfo, IWICBitmapFrameEncode,
-    IWICBitmapFrameEncode_Impl, IWICBitmapSource, IWICColorContext, IWICMetadataQueryWriter, IWICPalette,
+    IWICBitmapFrameEncode_Impl, IWICBitmapSource, IWICColorContext, IWICMetadataBlockReader,
+    IWICMetadataBlockReader_Impl, IWICMetadataBlockWriter, IWICMetadataBlockWriter_Impl,
+    IWICMetadataQueryWriter, IWICMetadataReader, IWICMetadataWriter, IWICPalette,
     WICBitmapEncoderCacheOption, WICConvertBitmapSource, WICRect,
 };
-use windows::Win32::System::Com::IStream;
 use windows::Win32::System::Com::StructuredStorage::IPropertyBag2;
-use windows_core::{ComObject, GUID, Interface, OutRef, Ref, implement};
+use windows::Win32::System::Com::{IEnumUnknown, IStream};
+use windows_core::{ComObject, GUID, IUnknownImpl, Interface, OutRef, Ref, implement};
 
 use crate::error::{
     ComResult, Failure, NOT_INITIALIZED, UNSUPPORTED_OPERATION, WRONG_STATE, guard, lock, out,
 };
+use crate::metadata::{self, Agile, BlockEnumerator};
 use crate::property_bag::{PropertyBag, read_options};
 use crate::stream::StreamWriter;
 use crate::util::{from_guid, imaging_factory, read_rect, rows_size, to_guid};
@@ -149,6 +152,7 @@ impl IWICBitmapEncoder_Impl for BitmapEncoder_Impl {
                     dpi: None,
                     format: None,
                     metadata: Metadata::default(),
+                    writers: Vec::new(),
                     rows: 0,
                     started: None,
                 }),
@@ -202,7 +206,10 @@ struct FrameState {
     size: Option<(u32, u32)>,
     dpi: Option<(f64, f64)>,
     format: Option<PixelFormat>,
+    /// The color profile, and once the rows begin, the blocks the writers were turned into.
     metadata: Metadata,
+    /// The metadata blocks the application has written so far.
+    writers: Vec<Agile<IWICMetadataWriter>>,
     /// The number of rows written so far.
     rows: u32,
     /// When the first rows arrived.
@@ -210,7 +217,10 @@ struct FrameState {
 }
 
 /// A frame of the file being written.
-#[implement(IWICBitmapFrameEncode)]
+///
+/// The encoders write the metadata of a frame ahead of its pixels, so the metadata blocks and the color
+/// profile are taken as they are when the first rows arrive.
+#[implement(IWICBitmapFrameEncode, IWICMetadataBlockWriter)]
 pub(crate) struct FrameEncode {
     shared: Arc<Shared>,
     index: u32,
@@ -229,6 +239,8 @@ impl FrameEncode {
         let mut state = lock(&self.shared.state)?;
         match frame.stage {
             Stage::Initialized => {
+                let FrameState { writers, metadata, .. } = &mut *frame;
+                metadata::collect(writers, metadata)?;
                 let params = FrameParams {
                     width,
                     height,
@@ -367,10 +379,18 @@ impl IWICBitmapFrameEncode_Impl for FrameEncode_Impl {
 
     fn SetColorContexts(
         &self,
-        _ccount: u32,
-        _ppicolorcontext: *const Option<IWICColorContext>,
+        ccount: u32,
+        ppicolorcontext: *const Option<IWICColorContext>,
     ) -> windows_core::Result<()> {
-        Err(UNSUPPORTED_OPERATION.into())
+        guard("IWICBitmapFrameEncode::SetColorContexts", || {
+            let mut frame = lock(&self.state)?;
+            if frame.stage != Stage::Initialized {
+                return Err(WRONG_STATE.into());
+            }
+            // SAFETY: the contexts are the caller's, valid by the contract of the method.
+            frame.metadata.icc = unsafe { metadata::read_profile(ccount, ppicolorcontext) }?;
+            Ok(())
+        })
     }
 
     fn SetPalette(&self, _pipalette: Ref<IWICPalette>) -> windows_core::Result<()> {
@@ -488,14 +508,112 @@ impl IWICBitmapFrameEncode_Impl for FrameEncode_Impl {
     }
 
     fn GetMetadataQueryWriter(&self) -> windows_core::Result<IWICMetadataQueryWriter> {
-        Err(UNSUPPORTED_OPERATION.into())
+        guard("IWICBitmapFrameEncode::GetMetadataQueryWriter", || {
+            if lock(&self.state)?.stage != Stage::Initialized {
+                return Err(WRONG_STATE.into());
+            }
+            let blocks = self.to_interface::<IWICMetadataBlockWriter>();
+            // SAFETY: a plain call with a valid block writer.
+            Ok(unsafe { metadata::component_factory()?.CreateQueryWriterFromBlockWriter(&blocks) }?)
+        })
     }
 }
 
-/// Makes sure `imaging_factory` stays reachable from this module's callers until metadata needs it.
-#[allow(dead_code, reason = "used by the metadata support that follows")]
-fn factory() -> ComResult<windows::Win32::Graphics::Imaging::IWICImagingFactory> {
-    imaging_factory()
+impl FrameEncode {
+    /// Changes the blocks of the frame, which is possible until its rows begin.
+    fn edit<T>(
+        &self,
+        change: impl FnOnce(&mut Vec<Agile<IWICMetadataWriter>>) -> ComResult<T>,
+    ) -> ComResult<T> {
+        let mut frame = lock(&self.state)?;
+        if frame.stage != Stage::Initialized {
+            return Err(WRONG_STATE.into());
+        }
+        change(&mut frame.writers)
+    }
+}
+
+impl IWICMetadataBlockReader_Impl for FrameEncode_Impl {
+    fn GetContainerFormat(&self) -> windows_core::Result<GUID> {
+        Ok(metadata::block_container(self.shared.format))
+    }
+
+    fn GetCount(&self) -> windows_core::Result<u32> {
+        guard("IWICMetadataBlockReader::GetCount", || Ok(lock(&self.state)?.writers.len() as u32))
+    }
+
+    fn GetReaderByIndex(&self, nindex: u32) -> windows_core::Result<IWICMetadataReader> {
+        guard("IWICMetadataBlockReader::GetReaderByIndex", || {
+            let frame = lock(&self.state)?;
+            let Agile(writer) = frame.writers.get(nindex as usize).ok_or(Failure::Com(E_INVALIDARG))?;
+            Ok(writer.cast()?)
+        })
+    }
+
+    fn GetEnumerator(&self) -> windows_core::Result<IEnumUnknown> {
+        guard("IWICMetadataBlockReader::GetEnumerator", || {
+            BlockEnumerator::create(&lock(&self.state)?.writers)
+        })
+    }
+}
+
+impl IWICMetadataBlockWriter_Impl for FrameEncode_Impl {
+    fn InitializeFromBlockReader(
+        &self,
+        pimdblockreader: Ref<IWICMetadataBlockReader>,
+    ) -> windows_core::Result<()> {
+        guard("IWICMetadataBlockWriter::InitializeFromBlockReader", || {
+            let writers = metadata::writers_of(pimdblockreader.ok()?)?;
+            self.edit(|blocks| {
+                *blocks = writers;
+                Ok(())
+            })
+        })
+    }
+
+    fn GetWriterByIndex(&self, nindex: u32) -> windows_core::Result<IWICMetadataWriter> {
+        guard("IWICMetadataBlockWriter::GetWriterByIndex", || {
+            let frame = lock(&self.state)?;
+            let Agile(writer) = frame.writers.get(nindex as usize).ok_or(Failure::Com(E_INVALIDARG))?;
+            Ok(writer.clone())
+        })
+    }
+
+    fn AddWriter(&self, pimetadatawriter: Ref<IWICMetadataWriter>) -> windows_core::Result<()> {
+        guard("IWICMetadataBlockWriter::AddWriter", || {
+            let writer = pimetadatawriter.ok()?.clone();
+            self.edit(|blocks| {
+                blocks.push(Agile(writer));
+                Ok(())
+            })
+        })
+    }
+
+    fn SetWriterByIndex(
+        &self,
+        nindex: u32,
+        pimetadatawriter: Ref<IWICMetadataWriter>,
+    ) -> windows_core::Result<()> {
+        guard("IWICMetadataBlockWriter::SetWriterByIndex", || {
+            let writer = pimetadatawriter.ok()?.clone();
+            self.edit(|blocks| {
+                *blocks.get_mut(nindex as usize).ok_or(Failure::Com(E_INVALIDARG))? = Agile(writer);
+                Ok(())
+            })
+        })
+    }
+
+    fn RemoveWriterByIndex(&self, nindex: u32) -> windows_core::Result<()> {
+        guard("IWICMetadataBlockWriter::RemoveWriterByIndex", || {
+            self.edit(|blocks| {
+                if nindex as usize >= blocks.len() {
+                    return Err(E_INVALIDARG.into());
+                }
+                blocks.remove(nindex as usize);
+                Ok(())
+            })
+        })
+    }
 }
 
 #[cfg(test)]

@@ -463,10 +463,11 @@ fn metadata_and_resolution_survive() {
             let read = decoder.metadata(0).unwrap();
             assert_eq!(read.icc.as_deref(), Some(&icc[..]), "{format:?}");
             assert_eq!(read.xmp.as_deref(), Some(&xmp[..]), "{format:?}");
-            // The directories come back in a structure of their own; the one inside the EXIF directory is
-            // lost on the way in
+            // The directories come back in a structure of their own, with the texts of the first; the
+            // directory inside the EXIF directory is lost on the way in
             let first = Directory::from_tiff(&read.exif.unwrap()).unwrap();
-            assert_eq!(first.entries.len(), 2);
+            assert_eq!(first.entries.len(), 3);
+            assert_eq!(first.entry(0x010F), Some(&ascii(0x010F, "Camera maker")), "{format:?}");
             assert_eq!(first.directory(EXIF_DIRECTORY), Some(&exif_directory), "{format:?}");
             assert_eq!(first.directory(GPS_DIRECTORY), Some(&gps_directory), "{format:?}");
             // The pixels are where they were

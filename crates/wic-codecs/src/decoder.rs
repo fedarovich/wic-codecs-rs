@@ -12,18 +12,20 @@ use windows::Win32::Foundation::{E_INVALIDARG, E_POINTER};
 use windows::Win32::Graphics::Imaging::{
     IWICBitmapDecoder, IWICBitmapDecoder_Impl, IWICBitmapDecoderInfo, IWICBitmapFrameDecode,
     IWICBitmapFrameDecode_Impl, IWICBitmapSource, IWICBitmapSource_Impl, IWICBitmapSourceTransform,
-    IWICBitmapSourceTransform_Impl, IWICColorContext, IWICMetadataQueryReader, IWICPalette,
-    WICBitmapDecoderCapabilityCanDecodeAllImages, WICBitmapDecoderCapabilityCanDecodeThumbnail,
-    WICBitmapDecoderCapabilityCanEnumerateMetadata, WICBitmapInterpolationModeFant,
-    WICBitmapTransformOptions, WICBitmapTransformRotate0, WICDecodeOptions, WICRect,
+    IWICBitmapSourceTransform_Impl, IWICColorContext, IWICMetadataBlockReader, IWICMetadataBlockReader_Impl,
+    IWICMetadataQueryReader, IWICMetadataReader, IWICPalette, WICBitmapDecoderCapabilityCanDecodeAllImages,
+    WICBitmapDecoderCapabilityCanDecodeThumbnail, WICBitmapDecoderCapabilityCanEnumerateMetadata,
+    WICBitmapInterpolationModeFant, WICBitmapTransformOptions, WICBitmapTransformRotate0, WICDecodeOptions,
+    WICRect,
 };
-use windows::Win32::System::Com::IStream;
-use windows_core::{BOOL, ComObject, GUID, Interface, Ref, implement};
+use windows::Win32::System::Com::{IEnumUnknown, IStream};
+use windows_core::{BOOL, ComObject, GUID, IUnknownImpl, Interface, Ref, implement};
 
 use crate::error::{
     ComResult, Failure, NO_THUMBNAIL, NOT_INITIALIZED, PALETTE_UNAVAILABLE, UNSUPPORTED_OPERATION,
     WRONG_STATE, guard, lock, out,
 };
+use crate::metadata::{self, Agile, BlockEnumerator};
 use crate::stream::StreamReader;
 use crate::util::{copy_rect, from_guid, imaging_factory, read_rect, rows_size, to_guid};
 use crate::{backends, log};
@@ -148,8 +150,8 @@ impl Shared {
     }
 }
 
-/// `IWICBitmapDecoder` of one format.
-#[implement(IWICBitmapDecoder)]
+/// `IWICBitmapDecoder` of one format. Its metadata blocks are what the file says of itself as a whole.
+#[implement(IWICBitmapDecoder, IWICMetadataBlockReader)]
 pub(crate) struct BitmapDecoder {
     format: &'static Format,
     shared: Mutex<Option<Arc<Shared>>>,
@@ -164,6 +166,13 @@ impl BitmapDecoder {
 
     fn shared(&self) -> ComResult<Arc<Shared>> {
         lock(&self.shared)?.clone().ok_or(Failure::Com(NOT_INITIALIZED))
+    }
+
+    /// Makes the blocks of the file as a whole: how its animation plays, when it has one.
+    fn blocks(&self) -> ComResult<Vec<Agile<IWICMetadataReader>>> {
+        let shared = self.shared()?;
+        let animation = lock(&shared.state)?.decoder.container().animation;
+        Ok(metadata::container_readers(animation))
     }
 
     /// Returns whether the stream holds a file this decoder opens.
@@ -248,8 +257,15 @@ impl IWICBitmapDecoder_Impl for BitmapDecoder_Impl {
     }
 
     fn GetMetadataQueryReader(&self) -> windows_core::Result<IWICMetadataQueryReader> {
-        // The metadata belongs to the frames
-        Err(UNSUPPORTED_OPERATION.into())
+        guard("IWICBitmapDecoder::GetMetadataQueryReader", || {
+            // The metadata belongs to the frames: only an animation has something to say as a whole
+            if self.blocks()?.is_empty() {
+                return Err(UNSUPPORTED_OPERATION.into());
+            }
+            let blocks = self.to_interface::<IWICMetadataBlockReader>();
+            // SAFETY: a plain call with a valid block reader.
+            Ok(unsafe { metadata::component_factory()?.CreateQueryReaderFromBlockReader(&blocks) }?)
+        })
     }
 
     fn GetPreview(&self) -> windows_core::Result<IWICBitmapSource> {
@@ -283,22 +299,65 @@ impl IWICBitmapDecoder_Impl for BitmapDecoder_Impl {
         guard("IWICBitmapDecoder::GetFrame", || {
             let shared = self.shared()?;
             let info = lock(&shared.state)?.decoder.frame_info(index)?;
-            Ok(ComObject::new(FrameDecode { shared, index, info }).into_interface())
+            let frame = FrameDecode { shared, index, info, loaded: Mutex::new(None) };
+            Ok(ComObject::new(frame).into_interface())
         })
     }
 }
 
+impl IWICMetadataBlockReader_Impl for BitmapDecoder_Impl {
+    fn GetContainerFormat(&self) -> windows_core::Result<GUID> {
+        Ok(metadata::block_container(self.format))
+    }
+
+    fn GetCount(&self) -> windows_core::Result<u32> {
+        guard("IWICMetadataBlockReader::GetCount", || Ok(self.blocks()?.len() as u32))
+    }
+
+    fn GetReaderByIndex(&self, nindex: u32) -> windows_core::Result<IWICMetadataReader> {
+        guard("IWICMetadataBlockReader::GetReaderByIndex", || {
+            let blocks = self.blocks()?;
+            let Agile(block) = blocks.get(nindex as usize).ok_or(Failure::Com(E_INVALIDARG))?;
+            Ok(block.clone())
+        })
+    }
+
+    fn GetEnumerator(&self) -> windows_core::Result<IEnumUnknown> {
+        guard("IWICMetadataBlockReader::GetEnumerator", || BlockEnumerator::create(&self.blocks()?))
+    }
+}
+
+/// The metadata of a frame, read when it is first asked for.
+struct Loaded {
+    profile: Option<Vec<u8>>,
+    blocks: Vec<Agile<IWICMetadataReader>>,
+}
+
 /// A frame of an opened file.
-#[implement(IWICBitmapFrameDecode, IWICBitmapSourceTransform)]
+#[implement(IWICBitmapFrameDecode, IWICBitmapSourceTransform, IWICMetadataBlockReader)]
 pub(crate) struct FrameDecode {
     shared: Arc<Shared>,
     index: u32,
     info: FrameInfo,
+    loaded: Mutex<Option<Arc<Loaded>>>,
 }
 
 impl FrameDecode {
     fn size(&self) -> (u32, u32) {
         (self.info.width, self.info.height)
+    }
+
+    /// Returns the metadata of the frame, which is read from the file the first time.
+    fn loaded(&self) -> ComResult<Arc<Loaded>> {
+        let mut loaded = lock(&self.loaded)?;
+        if let Some(loaded) = loaded.as_ref() {
+            return Ok(loaded.clone());
+        }
+        let mut found = lock(&self.shared.state)?.decoder.metadata(self.index)?;
+        let blocks = metadata::frame_readers(self.shared.format, &found, self.info.duration_ms);
+        let made = Arc::new(Loaded { profile: found.icc.take(), blocks });
+        *loaded = Some(made.clone());
+        Ok(made)
     }
 }
 
@@ -360,19 +419,25 @@ impl IWICBitmapSource_Impl for FrameDecode_Impl {
 
 impl IWICBitmapFrameDecode_Impl for FrameDecode_Impl {
     fn GetMetadataQueryReader(&self) -> windows_core::Result<IWICMetadataQueryReader> {
-        Err(UNSUPPORTED_OPERATION.into())
+        guard("IWICBitmapFrameDecode::GetMetadataQueryReader", || {
+            let blocks = self.to_interface::<IWICMetadataBlockReader>();
+            // SAFETY: a plain call with a valid block reader.
+            Ok(unsafe { metadata::component_factory()?.CreateQueryReaderFromBlockReader(&blocks) }?)
+        })
     }
 
     fn GetColorContexts(
         &self,
-        _ccount: u32,
-        _ppicolorcontexts: *mut Option<IWICColorContext>,
+        ccount: u32,
+        ppicolorcontexts: *mut Option<IWICColorContext>,
         pcactualcount: *mut u32,
     ) -> windows_core::Result<()> {
         guard("IWICBitmapFrameDecode::GetColorContexts", || {
-            // SAFETY: an out-pointer of the method; null is refused.
-            unsafe { *out(pcactualcount)? = 0 };
-            Ok(())
+            let loaded = self.loaded()?;
+            // SAFETY: the contexts and the count are the caller's, valid by the contract of the method.
+            unsafe {
+                metadata::write_profile(loaded.profile.as_deref(), ccount, ppicolorcontexts, pcactualcount)
+            }
         })
     }
 
@@ -407,6 +472,28 @@ impl IWICBitmapFrameDecode_Impl for FrameDecode_Impl {
                 Ok(scaler.cast()?)
             }
         })
+    }
+}
+
+impl IWICMetadataBlockReader_Impl for FrameDecode_Impl {
+    fn GetContainerFormat(&self) -> windows_core::Result<GUID> {
+        Ok(metadata::block_container(self.shared.format))
+    }
+
+    fn GetCount(&self) -> windows_core::Result<u32> {
+        guard("IWICMetadataBlockReader::GetCount", || Ok(self.loaded()?.blocks.len() as u32))
+    }
+
+    fn GetReaderByIndex(&self, nindex: u32) -> windows_core::Result<IWICMetadataReader> {
+        guard("IWICMetadataBlockReader::GetReaderByIndex", || {
+            let loaded = self.loaded()?;
+            let Agile(block) = loaded.blocks.get(nindex as usize).ok_or(Failure::Com(E_INVALIDARG))?;
+            Ok(block.clone())
+        })
+    }
+
+    fn GetEnumerator(&self) -> windows_core::Result<IEnumUnknown> {
+        guard("IWICMetadataBlockReader::GetEnumerator", || BlockEnumerator::create(&self.loaded()?.blocks))
     }
 }
 

@@ -1,13 +1,13 @@
 //! The JPEG XR decoder.
 
 use jxr_sys::*;
-use wic_codecs_core::tiff::{Directory, EXIF_DIRECTORY, GPS_DIRECTORY};
+use wic_codecs_core::tiff::{Directory, EXIF_DIRECTORY, Entry, GPS_DIRECTORY, Value};
 use wic_codecs_core::{
     Access, Alpha, ContainerInfo, DecodeRequest, Decoder, Error, FrameInfo, Metadata, PixelFormat, Rect,
     Result, Sample, Scaling, Settings, Source, try_zeroed,
 };
 
-use crate::glue::{describe, format, read_error};
+use crate::glue::{DESCRIPTIONS, describe, description, format, read_error};
 use crate::stream::{Io, Reader, Stream};
 
 /// The library decodes at a half down to a sixteenth of the size.
@@ -248,7 +248,21 @@ impl Decoder for JpegXrDecoder {
         }
         let image = self.begin()?;
         // SAFETY: the object is valid; where the metadata is was read with the container.
-        let places = unsafe { (*image.0).WMP.wmiDEMisc };
+        let (places, mut described) = unsafe { ((*image.0).WMP.wmiDEMisc, (*image.0).WMP.sDescMetadata) };
+        // The texts the library read from the directory of the file, which belong to the object
+        let mut texts = Vec::new();
+        for tag in DESCRIPTIONS {
+            if let Some(place) = description(&mut described, tag)
+                && place.vt == DPKVT_LPSTR
+            {
+                // SAFETY: a value of this type holds a string the library made, null or ended by a zero.
+                let text = unsafe {
+                    let text = place.VT.pszVal;
+                    (!text.is_null()).then(|| std::ffi::CStr::from_ptr(text).to_bytes_with_nul().to_vec())
+                };
+                texts.extend(text.filter(|text| text.len() > 1).map(|text| (tag, text)));
+            }
+        }
         drop(image);
         let block = |decoder: &mut Self, offset: u32, length: u32| {
             if offset == 0 || length == 0 { None } else { decoder.fetch(u64::from(offset), length as usize) }
@@ -264,6 +278,9 @@ impl Decoder for JpegXrDecoder {
         // The EXIF and GPS directories are directories of the file, at offsets of the file: they are taken
         // out and put into a structure of their own
         let mut first = Directory::default();
+        for (tag, text) in texts {
+            first.set(Entry { tag, kind: 2, count: text.len() as u32, value: Value::Data(text) });
+        }
         for (tag, offset) in
             [(EXIF_DIRECTORY, places.uEXIFMetadataOffset), (GPS_DIRECTORY, places.uGPSInfoMetadataOffset)]
         {

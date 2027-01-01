@@ -1,10 +1,10 @@
 //! The JPEG XR encoder.
 
 use jxr_sys::*;
-use wic_codecs_core::tiff::{Directory, EXIF_DIRECTORY, GPS_DIRECTORY, INTEROPERABILITY_DIRECTORY};
+use wic_codecs_core::tiff::{Directory, EXIF_DIRECTORY, GPS_DIRECTORY, INTEROPERABILITY_DIRECTORY, Value};
 use wic_codecs_core::{Encoder, Error, FrameParams, OptionSet, Result, Settings, Sink, try_zeroed};
 
-use crate::glue::{describe, guid, write_error};
+use crate::glue::{DESCRIPTIONS, describe, description, guid, write_error};
 use crate::stream::{Memory, Stream, Writer};
 
 /// The rows of a macroblock: the library takes rows in multiples of it until the last ones.
@@ -414,6 +414,26 @@ impl Encoder for JpegXrEncoder {
             Some(directory.serialize(0)).filter(|bytes| u32::try_from(bytes.len()).is_ok())
         };
         let (exif, gps) = (directory(EXIF_DIRECTORY), directory(GPS_DIRECTORY));
+        // The texts of the first directory are entries of the directory of the file
+        let texts: Vec<(u16, std::ffi::CString)> = DESCRIPTIONS
+            .iter()
+            .filter_map(|&tag| {
+                let entry = first.as_ref()?.entry(tag)?;
+                let Value::Data(text) = &entry.value else { return None };
+                let text = text
+                    .split(|byte| *byte == 0)
+                    .next()
+                    .filter(|text| entry.kind == 2 && !text.is_empty())?;
+                Some((tag, std::ffi::CString::new(text).ok()?))
+            })
+            .collect();
+        let mut described = DESCRIPTIVEMETADATA::default();
+        for (tag, text) in &texts {
+            if let Some(place) = description(&mut described, *tag) {
+                place.vt = DPKVT_LPSTR;
+                place.VT.pszVal = text.as_ptr().cast_mut();
+            }
+        }
         let size = |bytes: &[u8]| u32::try_from(bytes.len()).ok();
 
         let sink = &mut self.stream.io;
@@ -449,6 +469,7 @@ impl Encoder for JpegXrEncoder {
                 Some(set_size),
                 Some(set_resolution),
                 Some(set_profile),
+                Some(set_texts),
                 Some(begin),
             ) = (
                 methods.Initialize,
@@ -456,6 +477,7 @@ impl Encoder for JpegXrEncoder {
                 methods.SetSize,
                 methods.SetResolution,
                 methods.SetColorContext,
+                methods.SetDescriptiveMetadata,
                 methods.WritePixelsBandedBegin,
             )
             else {
@@ -488,6 +510,9 @@ impl Encoder for JpegXrEncoder {
             }
             if let (true, Some(gps)) = (code >= 0, gps.as_deref()) {
                 code = PKImageEncode_SetGPSInfoMetadata_WMP(object, gps.as_ptr(), gps.len() as u32);
+            }
+            if code >= 0 && !texts.is_empty() {
+                code = set_texts(object, &described);
             }
             if code >= 0 {
                 let alpha = frame._alpha.as_mut().map_or(std::ptr::null_mut(), Stream::raw);

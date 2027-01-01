@@ -16,19 +16,23 @@ use wic_codecs_core::{OptionValue, PixelFormat};
 use windows::Win32::Foundation::E_FAIL;
 use windows::Win32::Graphics::Imaging::{
     CLSID_WICImagingFactory, IWICBitmapDecoder, IWICBitmapEncoder, IWICBitmapFrameDecode,
-    IWICBitmapFrameEncode, IWICBitmapSource, IWICImagingFactory, WICBitmapEncoderNoCache,
-    WICDecodeMetadataCacheOnDemand, WICRect,
+    IWICBitmapFrameEncode, IWICBitmapSource, IWICImagingFactory, IWICMetadataQueryReader,
+    IWICMetadataQueryWriter, WICBitmapEncoderNoCache, WICDecodeMetadataCacheOnDemand, WICRect,
 };
 use windows::Win32::Graphics::Imaging::{GUID_VendorMicrosoft, WICConvertBitmapSource};
-use windows::Win32::System::Com::StructuredStorage::{IPropertyBag2, PROPBAG2};
+use windows::Win32::System::Com::StructuredStorage::{
+    IPropertyBag2, PROPBAG2, PROPVARIANT, PropVariantClear,
+};
 use windows::Win32::System::Com::{
-    CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, IClassFactory, IStream,
-    STATFLAG_NONAME, STATSTG, STREAM_SEEK_SET,
+    CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, CoTaskMemFree,
+    IClassFactory, IStream, STATFLAG_NONAME, STATSTG, STREAM_SEEK_SET,
 };
 use windows::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
-use windows::Win32::System::Variant::VARIANT;
+use windows::Win32::System::Variant::{
+    VARIANT, VT_EMPTY, VT_LPSTR, VT_LPWSTR, VT_UI1, VT_UI2, VT_UI4, VT_UNKNOWN,
+};
 use windows::Win32::UI::Shell::SHCreateMemStream;
-use windows_core::{BSTR, GUID, HRESULT, HSTRING, Interface, PWSTR, s};
+use windows_core::{BSTR, GUID, HRESULT, HSTRING, Interface, PSTR, PWSTR, s};
 
 /// The environment variable that names a built DLL to test instead of the linked-in codecs.
 pub const DLL_VARIABLE: &str = "WICCODECSRS_DLL";
@@ -271,17 +275,7 @@ impl Encoding {
 
     /// Writes a picture as the next frame, with `WritePixels`, and commits the frame.
     pub fn write(&self, picture: &Picture, options: &[(&str, OptionValue)]) -> windows_core::Result<()> {
-        let frame = self.frame(options)?;
-        // SAFETY: plain calls; the pixel buffer holds the rows passed.
-        unsafe {
-            frame.SetSize(picture.width, picture.height)?;
-            frame.SetResolution(picture.dpi.0, picture.dpi.1)?;
-            let mut format = guid(picture.format.guid());
-            frame.SetPixelFormat(&mut format)?;
-            assert_eq!(format, guid(picture.format.guid()), "the encoder does not take {:?}", picture.format);
-            frame.WritePixels(picture.height, picture.stride() as u32, &picture.pixels)?;
-            frame.Commit()
-        }
+        write_frame(&self.frame(options)?, picture)
     }
 
     /// Commits the file and returns it.
@@ -289,6 +283,156 @@ impl Encoding {
         // SAFETY: a plain call.
         unsafe { self.encoder.Commit() }?;
         Ok(stream_bytes(&self.stream))
+    }
+}
+
+/// Gives an initialized frame its size, its format and its pixels, and commits it.
+pub fn write_frame(frame: &IWICBitmapFrameEncode, picture: &Picture) -> windows_core::Result<()> {
+    // SAFETY: plain calls; the pixel buffer holds the rows passed.
+    unsafe {
+        frame.SetSize(picture.width, picture.height)?;
+        frame.SetResolution(picture.dpi.0, picture.dpi.1)?;
+        let mut format = guid(picture.format.guid());
+        frame.SetPixelFormat(&mut format)?;
+        assert_eq!(format, guid(picture.format.guid()), "the encoder does not take {:?}", picture.format);
+        frame.WritePixels(picture.height, picture.stride() as u32, &picture.pixels)?;
+        frame.Commit()
+    }
+}
+
+/// A value of a metadata query.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Item {
+    /// A number of sixteen bits, as the SHORT of a TIFF directory is.
+    U16(u16),
+    /// A number of thirty-two bits.
+    U32(u32),
+    /// Text of single bytes, as the ASCII of a TIFF directory is.
+    Ascii(String),
+    /// Text.
+    Text(String),
+    /// A block with values of its own.
+    Block,
+    /// A value of another type, by its `VARTYPE`.
+    Other(u16),
+}
+
+/// Asks a query reader for the value at a path; `None` when there is none.
+#[must_use]
+pub fn query(reader: &IWICMetadataQueryReader, path: &str) -> Option<Item> {
+    let mut value = PROPVARIANT::default();
+    // SAFETY: plain calls; the value is valid for the write, read by its type and cleared after.
+    unsafe {
+        reader.GetMetadataByName(&HSTRING::from(path), &mut value).ok()?;
+        let inner = &value.Anonymous.Anonymous;
+        let item = match inner.vt {
+            VT_UI1 => Item::U16(u16::from(inner.Anonymous.bVal)),
+            VT_UI2 => Item::U16(inner.Anonymous.uiVal),
+            VT_UI4 => Item::U32(inner.Anonymous.ulVal),
+            VT_LPSTR => Item::Ascii(inner.Anonymous.pszVal.to_string().unwrap()),
+            VT_LPWSTR => Item::Text(inner.Anonymous.pwszVal.to_string().unwrap()),
+            VT_UNKNOWN => Item::Block,
+            other => Item::Other(other.0),
+        };
+        let _ = PropVariantClear(&mut value);
+        Some(item)
+    }
+}
+
+/// Lists the paths a query reader has at its root.
+#[must_use]
+pub fn query_paths(reader: &IWICMetadataQueryReader) -> Vec<String> {
+    let mut paths = Vec::new();
+    // SAFETY: plain calls with valid out-pointers; each string is freed after it is copied.
+    unsafe {
+        let names = reader.GetEnumerator().unwrap();
+        loop {
+            let mut name = [PWSTR::null()];
+            let mut fetched = 0;
+            let _ = names.Next(&mut name, Some(&mut fetched));
+            if fetched == 0 {
+                return paths;
+            }
+            paths.push(name[0].to_string().unwrap());
+            CoTaskMemFree(Some(name[0].0.cast()));
+        }
+    }
+}
+
+/// Sets the value at a path of a query writer.
+pub fn set_query(writer: &IWICMetadataQueryWriter, path: &str, item: &Item) -> windows_core::Result<()> {
+    let mut value = PROPVARIANT::default();
+    let text = match item {
+        Item::Ascii(text) | Item::Text(text) => text.as_str(),
+        _ => "",
+    };
+    let mut narrow: Vec<u8> = text.bytes().chain([0]).collect();
+    let mut wide: Vec<u16> = text.encode_utf16().chain([0]).collect();
+    // SAFETY: the members written are those the type names; the strings outlive the call, which copies them.
+    unsafe {
+        let inner = &mut *value.Anonymous.Anonymous;
+        match item {
+            Item::U16(number) => {
+                inner.vt = VT_UI2;
+                inner.Anonymous.uiVal = *number;
+            }
+            Item::U32(number) => {
+                inner.vt = VT_UI4;
+                inner.Anonymous.ulVal = *number;
+            }
+            Item::Ascii(_) => {
+                inner.vt = VT_LPSTR;
+                inner.Anonymous.pszVal = PSTR(narrow.as_mut_ptr());
+            }
+            Item::Text(_) => {
+                inner.vt = VT_LPWSTR;
+                inner.Anonymous.pwszVal = PWSTR(wide.as_mut_ptr());
+            }
+            Item::Block | Item::Other(_) => panic!("{item:?} cannot be written"),
+        }
+        let result = writer.SetMetadataByName(&HSTRING::from(path), &value);
+        // The strings are not the value's to free
+        (*value.Anonymous.Anonymous).vt = VT_EMPTY;
+        result
+    }
+}
+
+/// Reads the color profile of a frame; `None` when it has none.
+#[must_use]
+pub fn profile(frame: &IWICBitmapFrameDecode) -> Option<Vec<u8>> {
+    // SAFETY: plain calls; one context is passed, and the buffer has the size passed.
+    unsafe {
+        let mut count = 0;
+        frame.GetColorContexts(&mut [], &mut count).unwrap();
+        if count == 0 {
+            return None;
+        }
+        let mut context = [Some(factory().CreateColorContext().unwrap())];
+        frame.GetColorContexts(&mut context, &mut count).unwrap();
+        let context = context[0].take().unwrap();
+        let mut size = 0;
+        // A null buffer asks for the size, which the slice of the safe wrapper cannot say
+        (Interface::vtable(&context).GetProfileBytes)(
+            Interface::as_raw(&context),
+            0,
+            std::ptr::null_mut(),
+            &mut size,
+        )
+        .ok()
+        .unwrap();
+        let mut bytes = vec![0u8; size as usize];
+        context.GetProfileBytes(&mut bytes, &mut size).unwrap();
+        Some(bytes)
+    }
+}
+
+/// Gives a frame that is being written a color profile.
+pub fn set_profile(frame: &IWICBitmapFrameEncode, bytes: &[u8]) -> windows_core::Result<()> {
+    // SAFETY: plain calls; one context is passed.
+    unsafe {
+        let context = factory().CreateColorContext()?;
+        context.InitializeFromMemory(bytes)?;
+        frame.SetColorContexts(&[Some(context)])
     }
 }
 
