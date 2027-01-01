@@ -582,7 +582,7 @@ fn every_option_reaches_the_file() {
         ("SaveAlpha", V::Bool(false)),
         ("ColorPrimaries", V::I32(9)),
         ("TransferCharacteristics", V::I32(16)),
-        ("MatrixCoefficients", V::I32(1)),
+        ("MatrixCoefficients", V::I32(6)),
         ("FullRange", V::Bool(false)),
         ("TileSize", V::U32(64)),
         ("Orientation", V::U8(6)),
