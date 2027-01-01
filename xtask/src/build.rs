@@ -86,8 +86,7 @@ pub(crate) fn build(arch: Arch, no_heic: bool) -> TaskResult<PathBuf> {
     run_command(&mut command)?;
 
     let output = root.join("target").join(arch.rust_target()).join("release");
-    let map = newest(&output, "WicCodecsRs.map", 5)
-        .ok_or_else(|| format!("the linker wrote no WicCodecsRs.map below {}", output.display()))?;
+    let map = map_of(&output.join(DLL), &output, "WicCodecsRs.map", 5)?;
     check_flavor(&map, no_heic)?;
 
     let artifacts = artifacts(no_heic);
@@ -104,10 +103,15 @@ pub(crate) fn build(arch: Arch, no_heic: bool) -> TaskResult<PathBuf> {
     Ok(dll)
 }
 
-/// Returns the newest file of a name in a directory or the directories below it, down to a depth. Cargo puts the
-/// output of the linker into a directory whose name holds a hash, and keeps the ones of earlier builds.
-fn newest(directory: &Path, name: &str, depth: usize) -> Option<PathBuf> {
-    let mut best: Option<(std::time::SystemTime, PathBuf)> = None;
+/// Returns the map file the linker wrote for a DLL: the file of a name, in a directory or the directories below
+/// it down to a depth, that carries the time stamp of the DLL.
+///
+/// Cargo puts the output of the linker into a directory whose name holds a hash, and keeps the ones of earlier
+/// builds, those of the other flavor among them. A build that finds the DLL up to date writes no map, so the
+/// newest map is not always the one of the DLL.
+fn map_of(dll: &Path, directory: &Path, name: &str, depth: usize) -> TaskResult<PathBuf> {
+    let header = start_of(dll, 4096).map_err(|error| format!("{} cannot be read: {error}", dll.display()))?;
+    let stamp = pe_time_stamp(&header).ok_or_else(|| format!("{} is not a DLL", dll.display()))?;
     let mut pending = vec![(directory.to_path_buf(), depth)];
     while let Some((directory, depth)) = pending.pop() {
         for entry in fs::read_dir(&directory).into_iter().flatten().flatten() {
@@ -117,15 +121,43 @@ fn newest(directory: &Path, name: &str, depth: usize) -> Option<PathBuf> {
                 if depth > 0 {
                     pending.push((path, depth - 1));
                 }
-            } else if entry.file_name().to_string_lossy() == name {
-                let modified = metadata.modified().ok()?;
-                if best.as_ref().is_none_or(|(time, _)| modified > *time) {
-                    best = Some((modified, path));
-                }
+            } else if entry.file_name().to_string_lossy() == name && map_time_stamp(&path) == Some(stamp) {
+                return Ok(path);
             }
         }
     }
-    best.map(|(_, path)| path)
+    Err(format!("the linker wrote no {name} for {} below {}", dll.display(), directory.display()).into())
+}
+
+/// Returns the time stamp the linker wrote into the header of an executable file.
+fn pe_time_stamp(file: &[u8]) -> Option<u32> {
+    let word = |at: usize| Some(u32::from_le_bytes(file.get(at..at.checked_add(4)?)?.try_into().ok()?));
+    // The DOS header names the place of the PE header, which starts with its signature and the COFF header:
+    // the machine and the number of sections, two bytes each, then the time stamp
+    let header = usize::try_from(word(0x3C)?).ok()?;
+    (file.starts_with(b"MZ") && file.get(header..header.checked_add(4)?)? == b"PE\0\0").then_some(())?;
+    word(header.checked_add(8)?)
+}
+
+/// Returns the time stamp a map file of the linker gives for the file it describes, from a line at its start
+/// such as ` Timestamp is 69000000 (Mon Jan  1 00:00:00 2026)`.
+fn map_time_stamp(map: &Path) -> Option<u32> {
+    parse_map_time_stamp(&String::from_utf8_lossy(&start_of(map, 1024).ok()?))
+}
+
+/// Reads the start of a file: so many bytes of it, or all it has.
+fn start_of(file: &Path, length: u64) -> std::io::Result<Vec<u8>> {
+    use std::io::Read;
+
+    let mut start = Vec::new();
+    fs::File::open(file)?.take(length).read_to_end(&mut start)?;
+    Ok(start)
+}
+
+/// Reads the time stamp from the start of a map file.
+fn parse_map_time_stamp(start: &str) -> Option<u32> {
+    let digits = start.split_once("Timestamp is ")?.1.get(..8)?;
+    u32::from_str_radix(digits, 16).ok()
 }
 
 /// Checks the map file the linker wrote for the DLL: the flavor without HEIC must hold nothing of libheif,
@@ -238,5 +270,22 @@ mod tests {
                    0001:00004560       _de265_new_decoder@0       0000000180005560 f   de265:de265.cc.obj\n";
         let names: Vec<&str> = symbols(map).collect();
         assert_eq!(names, ["00a3f2d0H", "__guard_flags", "heif_context_alloc", "_de265_new_decoder@0"]);
+    }
+
+    #[test]
+    fn the_time_stamps_of_a_dll_and_of_its_map_are_read() {
+        let mut dll = vec![0u8; 0x100];
+        dll[..2].copy_from_slice(b"MZ");
+        dll[0x3C..0x40].copy_from_slice(&0x80u32.to_le_bytes());
+        dll[0x80..0x84].copy_from_slice(b"PE\0\0");
+        dll[0x88..0x8C].copy_from_slice(&0x6B37_41F1u32.to_le_bytes());
+        assert_eq!(pe_time_stamp(&dll), Some(0x6B37_41F1));
+        assert_eq!(pe_time_stamp(&dll[..0x8A]), None);
+        assert_eq!(pe_time_stamp(b"not a DLL"), None);
+
+        let map =
+            " WicCodecsRs\n\n Timestamp is 6b3741f1 (Thu Dec 31 23:04:33 2026)\n\n Preferred load address";
+        assert_eq!(parse_map_time_stamp(map), Some(0x6B37_41F1));
+        assert_eq!(parse_map_time_stamp(" WicCodecsRs\n\n Start"), None);
     }
 }
