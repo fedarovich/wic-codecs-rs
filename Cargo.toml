@@ -4,6 +4,7 @@ members = [
     "crates/wic-codecs-core",
     "crates/wic-codecs",
     "crates/wic-codecs-tests",
+    "crates/wic-codecs-bench",
     "crates/codecs/wic-codec-jpeg",
     "crates/codecs/wic-codec-webp",
     "crates/codecs/wic-codec-jp2",
