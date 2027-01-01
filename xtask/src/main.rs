@@ -8,6 +8,7 @@ mod build;
 mod deps;
 mod dist;
 mod notices;
+mod readme;
 mod util;
 mod wxs;
 
@@ -39,6 +40,8 @@ enum Task {
     Notices(notices::NoticesArgs),
     /// Builds the installers: the DLLs they hold, the generated sources, and the MSI files.
     Dist(dist::DistArgs),
+    /// Writes the tables of the README that come from the format table; `--check` only compares.
+    Readme(readme::ReadmeArgs),
     /// Gets the release of WicCodecsSharp the benchmarks compare with into `target/wic-codecs-sharp`.
     BenchFetch(bench::FetchArgs),
     /// Makes the result tables of the README from the last run of the benchmarks.
@@ -103,6 +106,7 @@ fn main() -> ExitCode {
         Task::Wxs(args) => wxs::run(&args),
         Task::Notices(args) => notices::run(&args),
         Task::Dist(args) => dist::run(&args),
+        Task::Readme(args) => readme::run(&args),
         Task::BenchFetch(args) => bench::fetch(&args),
         Task::BenchReport(args) => bench::report(&args),
     };
