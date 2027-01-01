@@ -81,7 +81,7 @@ and the flavor without replace each other, and a newer version replaces an older
 Without user interface:
 
 ```powershell
-msiexec /i WicCodecsRs-0.1.0-x64.msi /qn
+msiexec /i WicCodecsRs-0.9.0-x64.msi /qn
 ```
 
 installs the default formats for the current user. `ALLUSERS=1` installs for all users (from an elevated prompt),
@@ -89,17 +89,17 @@ and `ADDLOCAL` selects formats, by feature name: `Codecs` (the DLLs, always need
 with the keys of the [table of formats](#formats).
 
 ```powershell
-msiexec /i WicCodecsRs-0.1.0-x64.msi /qn ALLUSERS=1 ADDLOCAL=Codecs,FormatJpegXl,FormatAvif,FormatWebP
+msiexec /i WicCodecsRs-0.9.0-x64.msi /qn ALLUSERS=1 ADDLOCAL=Codecs,FormatJpegXl,FormatAvif,FormatWebP
 ```
 
 ```powershell
-msiexec /i WicCodecsRs-0.1.0-x64.msi /qn ADDLOCAL=ALL
+msiexec /i WicCodecsRs-0.9.0-x64.msi /qn ADDLOCAL=ALL
 ```
 
 Two more properties store [settings](#settings) with the installation: `THREADS` and `MEMORYLIMITMB`.
 
 ```powershell
-msiexec /i WicCodecsRs-0.1.0-x64.msi /qn THREADS=4 MEMORYLIMITMB=2048
+msiexec /i WicCodecsRs-0.9.0-x64.msi /qn THREADS=4 MEMORYLIMITMB=2048
 ```
 
 Things to know:
