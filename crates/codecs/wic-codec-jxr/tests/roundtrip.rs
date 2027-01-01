@@ -3,13 +3,14 @@
 #![allow(clippy::unwrap_used, reason = "tests fail by panicking")]
 
 use std::io::Cursor;
+use std::sync::atomic::Ordering;
 
 use wic_codec_jxr::{create, open};
 use wic_codecs_core::formats::options::JPEG_XR;
 use wic_codecs_core::formats::{self, FormatId};
 use wic_codecs_core::testing::{
-    MemorySink, check_partial_decoding, decode_frame, encode_frames, encode_image, image, options, pack,
-    psnr, unpack,
+    FailingSource, MemorySink, check_partial_decoding, decode_frame, encode_frames, encode_image, image,
+    options, pack, psnr, unpack,
 };
 use wic_codecs_core::tiff::{Directory, EXIF_DIRECTORY, Entry, GPS_DIRECTORY, Value};
 use wic_codecs_core::{
@@ -668,4 +669,27 @@ fn damaged_files_do_no_harm() {
             }
         }
     }
+}
+
+#[test]
+fn a_stream_that_fails_while_decoding_is_an_error() {
+    let (width, height, format) = (512, 512, P::Bgr24);
+    let file = encode_image(create, format, width, height, &options(JPEG_XR, &[])).unwrap();
+    let expected = decode_frame(open, &file, 0, Some(format)).unwrap().1;
+    // All but the last rows of the picture can be read
+    let (source, failing) = FailingSource::new(file.clone(), file.len() as u64 - 1000);
+    let mut decoder = open(Box::new(source)).unwrap();
+    let stride = format.row_bytes(width);
+    let request =
+        DecodeRequest { scaled_width: width, scaled_height: height, rect: Rect::full(width, height), format };
+    let mut pixels = vec![0u8; stride * height as usize];
+    failing.store(true, Ordering::Relaxed);
+    // The library does not look at whether a read failed, and decodes the zeros it is given in place of
+    // the file: what it returns is no picture to hand out
+    let result = decoder.decode(0, &request, &mut pixels, stride);
+    assert!(matches!(result, Err(Error::StreamRead(_))), "{result:?}");
+    // The failure is of that call only
+    failing.store(false, Ordering::Relaxed);
+    decoder.decode(0, &request, &mut pixels, stride).unwrap();
+    assert!(pixels == expected);
 }

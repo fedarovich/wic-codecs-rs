@@ -1,7 +1,8 @@
 //! Helpers for the tests and benchmarks of the codecs: a sink that keeps what an encoder writes, test images
 //! in every pixel format, and a measure of how far two images are apart.
 
-use std::io::{self, Cursor, Seek, SeekFrom, Write};
+use std::io::{self, Cursor, Read, Seek, SeekFrom, Write};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use crate::{
@@ -40,6 +41,45 @@ impl Write for MemorySink {
 impl Seek for MemorySink {
     fn seek(&mut self, position: SeekFrom) -> io::Result<u64> {
         self.0.lock().unwrap_or_else(PoisonError::into_inner).seek(position)
+    }
+}
+
+/// A file whose bytes from a position on cannot be read while a switch is on: a stream that fails half way,
+/// as a file on a network share does.
+#[derive(Debug)]
+pub struct FailingSource {
+    file: Cursor<Vec<u8>>,
+    from: u64,
+    failing: Arc<AtomicBool>,
+}
+
+impl FailingSource {
+    /// Wraps a file. Returns the source and its switch, which is off.
+    #[must_use]
+    pub fn new(file: Vec<u8>, from: u64) -> (Self, Arc<AtomicBool>) {
+        let failing = Arc::new(AtomicBool::new(false));
+        (Self { file: Cursor::new(file), from, failing: Arc::clone(&failing) }, failing)
+    }
+}
+
+impl Read for FailingSource {
+    fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+        if !self.failing.load(Ordering::Relaxed) {
+            return self.file.read(buffer);
+        }
+        // The bytes before the position are read as they are; the first one beyond them is an error
+        let left = self.from.saturating_sub(self.file.position());
+        if left == 0 && !buffer.is_empty() {
+            return Err(io::Error::other("the stream failed"));
+        }
+        let count = buffer.len().min(usize::try_from(left).unwrap_or(usize::MAX));
+        self.file.read(&mut buffer[..count])
+    }
+}
+
+impl Seek for FailingSource {
+    fn seek(&mut self, position: SeekFrom) -> io::Result<u64> {
+        self.file.seek(position)
     }
 }
 

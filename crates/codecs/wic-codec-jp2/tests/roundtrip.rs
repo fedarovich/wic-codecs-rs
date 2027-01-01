@@ -3,11 +3,12 @@
 #![allow(clippy::unwrap_used, reason = "tests fail by panicking")]
 
 use std::io::Cursor;
+use std::sync::atomic::Ordering;
 
 use wic_codec_jp2::{create, open};
 use wic_codecs_core::formats::options::JPEG_2000;
 use wic_codecs_core::testing::{
-    check_partial_decoding, decode_frame, encode_frames, encode_image, image, options, psnr,
+    FailingSource, check_partial_decoding, decode_frame, encode_frames, encode_image, image, options, psnr,
 };
 use wic_codecs_core::{
     Access, DecodeRequest, Error, FrameParams, Metadata, OptionSet, OptionValue as V, PixelFormat as P, Rect,
@@ -496,4 +497,37 @@ fn broken_files_are_errors_not_crashes() {
             }
         }
     }
+}
+
+#[test]
+fn a_stream_that_fails_while_decoding_is_an_error() {
+    let (width, height, format) = (512u32, 512u32, P::Bgr24);
+    // Noise, which does not compress: the file is larger than what the library reads at a time, so that
+    // the header is read and the rest of the file is not
+    let mut state = 0x9E37_79B9_7F4A_7C15u64;
+    let picture: Vec<u8> = (0..format.row_bytes(width) * height as usize)
+        .map(|_| {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            (state >> 24) as u8
+        })
+        .collect();
+    let frame = (params(format, width, height), &picture[..], &lossless(&[]));
+    let file = encode_frames(create, &[frame], 64).unwrap();
+    assert!(file.len() > 600_000, "{} bytes", file.len());
+    let (source, failing) = FailingSource::new(file.clone(), file.len() as u64 / 2);
+    let mut decoder = open(Box::new(source)).unwrap();
+    let stride = format.row_bytes(width);
+    let request =
+        DecodeRequest { scaled_width: width, scaled_height: height, rect: Rect::full(width, height), format };
+    let mut pixels = vec![0u8; stride * height as usize];
+    failing.store(true, Ordering::Relaxed);
+    // The library takes a read that fails for the end of the file, and decodes what it has
+    let result = decoder.decode(0, &request, &mut pixels, stride);
+    assert!(matches!(result, Err(Error::StreamRead(_))), "{result:?}");
+    // The failure is of that call only
+    failing.store(false, Ordering::Relaxed);
+    decoder.decode(0, &request, &mut pixels, stride).unwrap();
+    assert!(pixels == picture);
 }

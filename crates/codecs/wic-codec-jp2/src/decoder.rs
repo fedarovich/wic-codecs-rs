@@ -275,6 +275,11 @@ impl Jpeg2000Decoder {
             if opj_decode(codec.raw, stream.0, image.0) == 0 {
                 return Err(self.failure(&mut codec, "the image cannot be decoded"));
             }
+            // A read that failed is the end of the file to the library, which decodes what it has: that is
+            // right for a file that ends early, and no picture when the stream failed
+            if let Some(error) = self.input.error.take() {
+                return Err(Error::from_read(error));
+            }
             // What is wrong with the end of a file does not take away the pixels before it
             opj_end_decompress(codec.raw, stream.0);
             self.input.error = None;

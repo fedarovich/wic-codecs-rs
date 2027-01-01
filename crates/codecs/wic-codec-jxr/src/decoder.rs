@@ -329,11 +329,17 @@ impl JpegXrDecoder {
             copy(image.0, &area, out.as_mut_ptr(), stride as u32)
         };
         drop(image);
+        // The library reads ahead of what it needs, past the end of a file that is whole, which is no error
+        // of the stream. One that is kept here is a read that failed
+        let failed = self.stream.error.take();
         if code < 0 {
-            return Err(read_error(code, self.stream.error.take(), "the image cannot be decoded"));
+            return Err(read_error(code, failed, "the image cannot be decoded"));
         }
-        // The library reads ahead of what it needs, past the end of a file that is whole
-        self.stream.error = None;
+        // The library does not look at whether a read failed: it decoded the zeros it got in place of the
+        // file, and what it made of them is no picture
+        if let Some(error) = failed {
+            return Err(Error::from_read(error));
+        }
         // The library leaves alone the channel that pads a pixel: it is set to what stands for one
         if self.format.alpha() == Alpha::Ignored {
             let one: &[u8] = match self.format.sample() {
