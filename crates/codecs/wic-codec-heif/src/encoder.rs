@@ -284,7 +284,12 @@ impl HeifEncoder {
         };
         let primaries = unless_described("ColorPrimaries")?;
         let transfer = unless_described("TransferCharacteristics")?;
-        let mut matrix = code_point("MatrixCoefficients")?;
+        let mut matrix = if compression == Compression::Jpeg && !options.is_set("MatrixCoefficients") {
+            // A JPEG picture is BT.601 to everything that reads JPEG, whatever a box around it says
+            6
+        } else {
+            code_point("MatrixCoefficients")?
+        };
         let full_chroma = chroma == Some(c"444") || compression == Compression::Uncompressed;
         if lossless && full_chroma {
             // Only the identity keeps the colors as they are

@@ -45,7 +45,8 @@ fn lossless_round_trip() {
 
 #[test]
 fn windows_reads_what_this_codec_writes() {
-    // The decoder of Windows takes every file for BT.709: that is what it is given here
+    // The decoder of Windows takes every file for BT.709, which is why the encoder writes that unless it is
+    // told otherwise
     let picture = Picture::test(P::Bgr24, 256, 160);
     for (subsampling, full_range, floor) in
         [(0u8, true, 50.0), (0, false, 50.0), (2, true, 36.0), (2, false, 36.0)]
@@ -54,7 +55,6 @@ fn windows_reads_what_this_codec_writes() {
             ("ImageQuality", V::F32(0.95)),
             ("ChromaSubsampling", V::U8(subsampling)),
             ("FullRange", V::Bool(full_range)),
-            ("MatrixCoefficients", V::I32(1)),
             ("Speed", V::I32(9)),
         ];
         let file = encode(Avif, &picture, &options).unwrap();

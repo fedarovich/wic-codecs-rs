@@ -505,9 +505,9 @@ pub static AVIF: &[O] = &[
     ),
     O::i32(
         "MatrixCoefficients",
-        6,
-        "CICP matrix coefficients (6 = BT.601, 1 = BT.709, 9 = BT.2020). The AVIF decoder of Windows reads \
-         every file as 1.",
+        1,
+        "CICP matrix coefficients (1 = BT.709, 6 = BT.601, 9 = BT.2020). The AVIF decoder of Windows reads \
+         every file as 1, whatever the file says: hence the default.",
     ),
     O::u8(
         "ChromaDownsampling",
@@ -600,8 +600,10 @@ pub static HEIC: &[O] = &[
     ),
     O::i32(
         "MatrixCoefficients",
-        6,
-        "CICP matrix coefficients (6 = BT.601, 1 = BT.709, 9 = BT.2020, 0 = identity).",
+        1,
+        "CICP matrix coefficients (1 = BT.709, 6 = BT.601, 9 = BT.2020, 0 = identity). The HEIC decoder of \
+         Windows reads every HEVC picture as 1, whatever the file says: hence the default. JPEG compression \
+         takes 6 while the option is not set, which is what JPEG decoders assume.",
     ),
     O::bool("FullRange", true, "Full-range YUV instead of limited (studio) range."),
     O::u8(

@@ -566,7 +566,7 @@ fn every_option_reaches_the_file() {
         ("FullRange", V::Bool(false)),
         ("ColorPrimaries", V::I32(9)),
         ("TransferCharacteristics", V::I32(16)),
-        ("MatrixCoefficients", V::I32(1)),
+        ("MatrixCoefficients", V::I32(6)),
         ("PremultiplyAlpha", V::Bool(true)),
         ("MinQuantizer", V::I32(40)),
         ("MaxQuantizer", V::I32(10)),
