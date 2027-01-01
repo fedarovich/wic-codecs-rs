@@ -5,7 +5,7 @@ use std::io::{self, Read, Seek, SeekFrom};
 use jpeg_sys::*;
 use wic_codecs_core::{
     Access, ContainerInfo, DecodeRequest, Decoder, Error, FrameInfo, Metadata, PixelFormat, Result, Sample,
-    Scaling, Source,
+    Scaling, Settings, Source,
 };
 
 use crate::error::{call, error_manager, fail};
@@ -98,6 +98,35 @@ struct Pass {
     next_row: u32,
     width: u32,
     height: u32,
+}
+
+/// Returns the bytes the library allocates for the whole image of a file whose header has been read, or
+/// `None` for a file it decodes a few rows at a time.
+///
+/// A file of one scan is decoded as it is read. Of a file of several scans, which every progressive file is,
+/// the library reads all the scans into memory before it returns the first row: the coefficients of every
+/// block, or the samples of a lossless file, at the full size whatever scale is asked for.
+fn whole_image_bytes(cinfo: &jpeg_decompress_struct, lossless: bool) -> Option<u64> {
+    if cinfo.comps_in_scan >= cinfo.num_components && cinfo.progressive_mode == 0 {
+        return None;
+    }
+    let count = usize::try_from(cinfo.num_components).ok().filter(|_| !cinfo.comp_info.is_null())?;
+    // SAFETY: once the header is read, the library holds the description of `num_components` components.
+    let components = unsafe { std::slice::from_raw_parts(cinfo.comp_info, count) };
+    let unit = match (lossless, cinfo.data_precision) {
+        (false, _) => size_of::<JBLOCK>() as u64,
+        (true, ..=8) => 1,
+        (true, _) => 2,
+    };
+    let bytes = components.iter().fold(0u64, |bytes, component| {
+        // The rows and columns of a component are filled up to whole units of the sampling
+        let across = u64::from(component.width_in_blocks)
+            .next_multiple_of(u64::try_from(component.h_samp_factor).unwrap_or(1).max(1));
+        let down = u64::from(component.height_in_blocks)
+            .next_multiple_of(u64::try_from(component.v_samp_factor).unwrap_or(1).max(1));
+        bytes.saturating_add(across.saturating_mul(down).saturating_mul(unit))
+    });
+    Some(bytes)
 }
 
 /// A decoder of one JPEG file.
@@ -335,6 +364,20 @@ impl JpegDecoder {
         metadata
     }
 
+    /// Refuses a file whose decoding takes more memory than the limit, before the library allocates it.
+    fn check_memory(&self) -> Result<()> {
+        let Some(bytes) = whole_image_bytes(&self.cinfo.0, self.lossless) else { return Ok(()) };
+        let limit = Settings::get().memory_limit;
+        if bytes > limit {
+            let (width, height) = (self.cinfo.0.image_width, self.cinfo.0.image_height);
+            return Err(Error::OutOfMemory(format!(
+                "a JPEG file of {width} x {height} pixels in several scans needs {bytes} bytes, more than the \
+                 limit of {limit} bytes"
+            )));
+        }
+        Ok(())
+    }
+
     /// Starts decompressing at a scale and in a format, from the top of the image.
     fn start(&mut self, shift: u8, format: PixelFormat) -> Result<()> {
         if self.pass.take().is_some() {
@@ -345,6 +388,7 @@ impl JpegDecoder {
         if !self.header_ready {
             self.read_header(false)?;
         }
+        self.check_memory()?;
         let space = match format {
             PixelFormat::Gray8 | PixelFormat::Gray16 => JCS_GRAYSCALE,
             PixelFormat::Bgr24 => JCS_EXT_BGR,

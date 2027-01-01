@@ -6,7 +6,7 @@ use webp_sys::*;
 use wic_codecs_core::convert::{drop_4_to_3, premultiply_8, swap_red_blue_8};
 use wic_codecs_core::{
     Access, AnimationInfo, ContainerInfo, DecodeRequest, Decoder, Error, FrameInfo, Metadata, PixelFormat,
-    Rect, Result, Scaling, Settings, Source, try_zeroed,
+    Rect, Result, Scaling, Settings, Source, checked_image_size, try_zeroed,
 };
 
 /// The animation decoder of the library and where it stands.
@@ -218,6 +218,8 @@ impl WebpDecoder {
     /// Draws the frames of the animation up to `index` and returns the canvas: BGRA, rows without padding.
     fn canvas(&mut self, index: u32) -> Result<&[u8]> {
         if self.animation.is_none() {
+            // The library allocates the canvas, at the size the file claims, when its decoder is created
+            checked_image_size(self.width, self.height, PixelFormat::Bgra32)?;
             let mut options = WebPAnimDecoderOptions::default();
             let view = WebPData { bytes: self.data.as_ptr(), size: self.data.len() };
             // SAFETY: the options are initialized by the library before use; the view covers the file, which

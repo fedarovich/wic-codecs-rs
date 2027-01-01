@@ -553,7 +553,7 @@ decodes from memory. How much of the pixels a codec holds depends on the format:
 
 | Format | Decoding | Encoding |
 |---|---|---|
-| JPEG | row by row: the same memory at any size | row by row |
+| JPEG | row by row: the same memory at any size; the library holds a progressive file as its coefficients, two bytes a sample | row by row |
 | JPEG 2000 | a strip or the tiles a request touches | a row of tiles at a time (set `TileWidth` and `TileHeight`) |
 | JPEG XR | the region and size asked for | bands of 16 rows |
 | JPEG XL | the library holds the frame | in groups, through the chunked interface of the library |
