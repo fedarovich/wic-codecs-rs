@@ -4,6 +4,7 @@
 
 mod bench;
 mod bindgen;
+mod build;
 mod deps;
 mod util;
 
@@ -25,6 +26,10 @@ enum Task {
     Deps(deps::DepsArgs),
     /// Regenerates the FFI declarations of the `*-sys` crates from the headers of the native libraries.
     Bindgen(bindgen::BindgenArgs),
+    /// Builds the codec DLL in release mode into `artifacts/<flavor>/bin/<arch>`.
+    Build(build::BuildArgs),
+    /// Builds the ARM64X forwarder of Windows on ARM into `artifacts/<flavor>/bin/arm64x`.
+    Forwarder(build::ForwarderArgs),
     /// Gets the release of WicCodecsSharp the benchmarks compare with into `target/wic-codecs-sharp`.
     BenchFetch(bench::FetchArgs),
     /// Makes the result tables of the README from the last run of the benchmarks.
@@ -57,7 +62,6 @@ impl Arch {
     }
 
     /// The Rust target triple.
-    #[allow(dead_code, reason = "used by the tasks that follow")]
     pub(crate) fn rust_target(self) -> &'static str {
         match self {
             Arch::X86 => "i686-pc-windows-msvc",
@@ -86,6 +90,8 @@ fn main() -> ExitCode {
     let result = match cli.task {
         Task::Deps(args) => deps::run(&args),
         Task::Bindgen(args) => bindgen::run(&args),
+        Task::Build(args) => build::run(&args),
+        Task::Forwarder(args) => build::run_forwarder(&args),
         Task::BenchFetch(args) => bench::fetch(&args),
         Task::BenchReport(args) => bench::report(&args),
     };
