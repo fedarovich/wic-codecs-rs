@@ -275,7 +275,7 @@ checksum = "4bdf85a5bc8b49a7a104626cda0d7687a65acf630529b5486b88f92a0d1160c1"
 
 [[package]]
 name = "gen-bindings"
-version = "0.9.0"
+version = "27.1.100"
 dependencies = [
  "bindgen",
 ]
@@ -618,35 +618,35 @@ dependencies = [
 
 [[package]]
 name = "wcr-avif-sys"
-version = "0.9.0"
+version = "27.1.100"
 
 [[package]]
 name = "wcr-heif-sys"
-version = "0.9.0"
+version = "27.1.100"
 
 [[package]]
 name = "wcr-jpeg-sys"
-version = "0.9.0"
+version = "27.1.100"
 
 [[package]]
 name = "wcr-jxl-sys"
-version = "0.9.0"
+version = "27.1.100"
 
 [[package]]
 name = "wcr-jxr-sys"
-version = "0.9.0"
+version = "27.1.100"
 
 [[package]]
 name = "wcr-openjpeg-sys"
-version = "0.9.0"
+version = "27.1.100"
 
 [[package]]
 name = "wcr-webp-sys"
-version = "0.9.0"
+version = "27.1.100"
 
 [[package]]
 name = "wic-codec-avif"
-version = "0.9.0"
+version = "27.1.100"
 dependencies = [
  "wcr-avif-sys",
  "wic-codecs-core",
@@ -654,7 +654,7 @@ dependencies = [
 
 [[package]]
 name = "wic-codec-heif"
-version = "0.9.0"
+version = "27.1.100"
 dependencies = [
  "wcr-avif-sys",
  "wcr-heif-sys",
@@ -663,7 +663,7 @@ dependencies = [
 
 [[package]]
 name = "wic-codec-jp2"
-version = "0.9.0"
+version = "27.1.100"
 dependencies = [
  "wcr-openjpeg-sys",
  "wic-codecs-core",
@@ -671,7 +671,7 @@ dependencies = [
 
 [[package]]
 name = "wic-codec-jpeg"
-version = "0.9.0"
+version = "27.1.100"
 dependencies = [
  "wcr-jpeg-sys",
  "wic-codecs-core",
@@ -679,7 +679,7 @@ dependencies = [
 
 [[package]]
 name = "wic-codec-jxl"
-version = "0.9.0"
+version = "27.1.100"
 dependencies = [
  "wcr-jxl-sys",
  "wic-codecs-core",
@@ -687,7 +687,7 @@ dependencies = [
 
 [[package]]
 name = "wic-codec-jxr"
-version = "0.9.0"
+version = "27.1.100"
 dependencies = [
  "wcr-jxr-sys",
  "wic-codecs-core",
@@ -695,7 +695,7 @@ dependencies = [
 
 [[package]]
 name = "wic-codec-webp"
-version = "0.9.0"
+version = "27.1.100"
 dependencies = [
  "wcr-webp-sys",
  "wic-codecs-core",
@@ -703,7 +703,7 @@ dependencies = [
 
 [[package]]
 name = "wic-codecs"
-version = "0.9.0"
+version = "27.1.100"
 dependencies = [
  "tracelogging",
  "wic-codec-avif",
@@ -720,7 +720,7 @@ dependencies = [
 
 [[package]]
 name = "wic-codecs-bench"
-version = "0.9.0"
+version = "27.1.100"
 dependencies = [
  "criterion",
  "wic-codecs-core",
@@ -731,14 +731,14 @@ dependencies = [
 
 [[package]]
 name = "wic-codecs-core"
-version = "0.9.0"
+version = "27.1.100"
 dependencies = [
  "thiserror",
 ]
 
 [[package]]
 name = "wic-codecs-tests"
-version = "0.9.0"
+version = "27.1.100"
 dependencies = [
  "wic-codecs",
  "wic-codecs-core",
@@ -933,7 +933,7 @@ dependencies = [
 
 [[package]]
 name = "xtask"
-version = "0.9.0"
+version = "27.1.100"
 dependencies = [
  "clap",
  "serde_json",
