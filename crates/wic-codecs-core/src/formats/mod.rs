@@ -8,8 +8,11 @@ pub mod options;
 
 use crate::{Guid, OptionDescriptor, PixelFormat};
 
-/// The name the codecs give as their author.
-pub const AUTHOR: &str = "WIC Codecs RS";
+/// The name of the product, which the names of the codecs end in.
+pub const PRODUCT: &str = "WIC Codecs RS";
+
+/// The name the codecs give as their author, and the installers as their manufacturer.
+pub const AUTHOR: &str = "Pavel Fedarovich";
 
 /// The version the codecs register, taken from the package.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
