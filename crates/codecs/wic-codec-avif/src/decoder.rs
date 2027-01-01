@@ -328,8 +328,15 @@ impl AvifDecoder {
             return Ok(());
         }
         self.current = None;
-        // SAFETY: the decoder is valid and has parsed the file.
-        let code = unsafe { avifDecoderNthImage(self.raw, index) };
+        // SAFETY: the decoder is valid and has parsed the file: its image has the size of the frames. The
+        // threads are started with the first frame, so they are counted here, by the pixels there are to
+        // decode: up to a quarter of a megapixel one thread is done before several have started.
+        let code = unsafe {
+            let image = &*(*self.raw).image;
+            let pixels = u64::from(image.width) * u64::from(image.height);
+            (*self.raw).maxThreads = Settings::get().threads_for(pixels, 1 << 18).min(64) as i32;
+            avifDecoderNthImage(self.raw, index)
+        };
         if code != AVIF_RESULT_OK {
             return Err(self.failure(code));
         }

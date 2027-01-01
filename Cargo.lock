@@ -656,6 +656,7 @@ dependencies = [
 name = "wic-codec-heif"
 version = "0.1.0"
 dependencies = [
+ "wcr-avif-sys",
  "wcr-heif-sys",
  "wic-codecs-core",
 ]

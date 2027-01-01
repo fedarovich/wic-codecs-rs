@@ -9,10 +9,11 @@ use wic_codecs_core::{PixelFormat, Sample, Settings};
 pub(crate) struct Runner(*mut c_void);
 
 impl Runner {
-    /// Creates a pool with as many threads as the settings allow; `None` for one thread, where the library
-    /// works on the thread that calls it.
-    pub(crate) fn new() -> Option<Self> {
-        let threads = Settings::get().threads as usize;
+    /// Creates a pool with as many threads as the settings allow for an image of so many pixels; `None` for
+    /// one thread, where the library works on the thread that calls it.
+    pub(crate) fn new(pixels: u64) -> Option<Self> {
+        // From about a quarter of a megapixel on the threads gain more than it takes to start them
+        let threads = Settings::get().threads_for(pixels, 1 << 16) as usize;
         if threads < 2 {
             return None;
         }

@@ -50,7 +50,8 @@ pub(crate) fn rows(layout: Layout, width: u32, height: u32, pixels: *mut u8, row
         ignoreAlpha: avifBool::from(layout.ignore_alpha),
         alphaPremultiplied: avifBool::from(layout.premultiplied),
         isFloat: AVIF_FALSE as avifBool,
-        maxThreads: Settings::get().threads.clamp(1, 64) as i32,
+        // The conversion starts its threads anew each time: they pay from about a megapixel on
+        maxThreads: Settings::get().threads_for(u64::from(width) * u64::from(height), 1 << 19).min(64) as i32,
         pixels,
         rowBytes: row_bytes,
     }

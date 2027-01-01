@@ -11,6 +11,7 @@ use wic_codecs_core::{
 
 use crate::boxes::{self, Timing};
 use crate::common::{Context, DecodingOptions, Handle, Image, Track, ok, read_error};
+use crate::convert;
 use crate::reader::{Input, READER};
 
 /// A tiled image of at least this many pixels is decoded tile by tile, as its parts are asked for; a
@@ -68,6 +69,9 @@ struct Shape {
     alpha: bool,
     /// Samples of sixteen bits, of which the picture uses some; of eight bits otherwise.
     wide: bool,
+    /// Blue before red, as the formats that are asked for most have them: the library makes red first, so
+    /// this is had only of pixels that are converted here.
+    blue_first: bool,
 }
 
 impl Shape {
@@ -219,7 +223,7 @@ fn formats(deep: bool, alpha: bool, gray: bool) -> Vec<PixelFormat> {
 }
 
 /// Makes the options of a decoding.
-fn options(shape: Shape) -> Result<DecodingOptions> {
+fn options(shape: Shape, threads: u32) -> Result<DecodingOptions> {
     // SAFETY: a plain call; the options are the library's, with its defaults.
     let options = DecodingOptions(unsafe { heif_decoding_options_alloc() });
     if options.0.is_null() {
@@ -232,6 +236,8 @@ fn options(shape: Shape) -> Result<DecodingOptions> {
         (*options.0).strict_decoding = 1;
         // A sequence is decoded once through; how often it is shown is told apart
         (*options.0).ignore_sequence_editlist = 1;
+        // Without this the HEVC decoder works on one thread
+        (*options.0).num_codec_threads = threads.clamp(1, 32) as i32;
     }
     Ok(options)
 }
@@ -286,7 +292,7 @@ fn copy(
     }
     let wide = format.sample() == Sample::U16;
     let pixel = format.bytes_per_pixel();
-    let swap = matches!(format, PixelFormat::Bgr24 | PixelFormat::Bgra32);
+    let swap = matches!(format, PixelFormat::Bgr24 | PixelFormat::Bgra32) != shape.blue_first;
     let count = size.0 as usize * channels;
     let mut colors =
         if mix { vec![0u8; size.0 as usize * channels * if wide { 2 } else { 1 }] } else { Vec::new() };
@@ -504,7 +510,10 @@ impl HeifDecoder {
         };
         let (colorspace, chroma) =
             shape.map_or((heif_colorspace_undefined, heif_chroma_undefined), Shape::request);
-        let options = options(shape.unwrap_or(Shape { gray: false, alpha: false, wide: true }))?;
+        let options = options(
+            shape.unwrap_or(Shape { gray: false, alpha: false, wide: true, blue_first: false }),
+            Settings::get().threads,
+        )?;
         let mut image = Image(std::ptr::null_mut());
         // SAFETY: the track and the options are valid; the library returns an image or an error.
         let error =
@@ -582,7 +591,8 @@ impl HeifDecoder {
             self.next_of_sequence(None)?;
         }
         let image = self.next_of_sequence(Some(shape))?;
-        self.cache.push(Cached { frame: index, tile: None, shape, made: shape, image });
+        let made = Shape { blue_first: false, ..shape };
+        self.cache.push(Cached { frame: index, tile: None, shape, made, image });
         Ok(())
     }
 
@@ -601,8 +611,25 @@ impl HeifDecoder {
         let Pictures::Stills(stills) = &self.pictures else {
             return Err(Error::Internal("the file has no still images".into()));
         };
-        let handle = &stills[index as usize].handle;
-        let options = options(shape)?;
+        let still = &stills[index as usize];
+        let handle = &still.handle;
+        // The tiles of a picture that is decoded as a whole are decoded side by side by the library, each
+        // on one thread; a picture of one piece, or one tile, is what the threads of the decoder share
+        let threads = if tile.is_none() && still.tiling.is_some() { 1 } else { Settings::get().threads };
+        if !shape.gray {
+            // Colors coded as YCbCr are made RGB here, faster than the library makes them
+            let wanted = convert::Wanted {
+                alpha: shape.alpha,
+                wide: shape.wide,
+                blue_first: shape.blue_first,
+                threads: Settings::get().threads,
+            };
+            if let Some(image) = convert::decode(handle, tile, &options(shape, threads)?, wanted) {
+                self.cache.push(Cached { frame: index, tile, shape, made: shape, image });
+                return Ok(self.cache.len() - 1);
+            }
+        }
+        let options = options(shape, threads)?;
         let decode = |made: Shape| {
             let (colorspace, chroma) = made.request();
             let mut image = Image(std::ptr::null_mut());
@@ -623,11 +650,12 @@ impl HeifDecoder {
             };
             (ok(&error) && !image.0.is_null()).then_some(image).ok_or(error)
         };
+        // The library makes red first, whatever is wanted
         let (made, image) = match decode(shape) {
-            Ok(image) => (shape, image),
+            Ok(image) => (Shape { blue_first: false, ..shape }, image),
             // The library does not make gray of every picture: colors are had, and mixed here
             Err(error) if shape.gray && self.input.error.is_none() => {
-                let colors = Shape { gray: false, ..shape };
+                let colors = Shape { gray: false, blue_first: false, ..shape };
                 match decode(colors) {
                     Ok(image) => (colors, image),
                     Err(_) => return Err(read_error(&error, self.input.error.take())),
@@ -707,6 +735,7 @@ impl Decoder for HeifDecoder {
             gray: format.channels() == 1,
             alpha: format.has_alpha(),
             wide: deep && format.sample() == Sample::U16,
+            blue_first: matches!(format, PixelFormat::Bgr24 | PixelFormat::Bgra32),
         };
         let size = (rect.width, rect.height);
         let tiling = match &self.pictures {

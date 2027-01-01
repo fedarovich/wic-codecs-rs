@@ -33,6 +33,14 @@ impl Settings {
         let _ = SETTINGS.set(settings.sanitized());
     }
 
+    /// Returns the number of threads to give a library for an image of so many pixels: one for every
+    /// `per_thread` of them, and never more than [`Settings::threads`]. Starting the threads of a library
+    /// takes longer than decoding a small image on one.
+    #[must_use]
+    pub fn threads_for(&self, pixels: u64, per_thread: u64) -> u32 {
+        (pixels / per_thread.max(1)).clamp(1, u64::from(self.threads.max(1))) as u32
+    }
+
     /// Returns the default number of threads for a number of processor cores.
     #[must_use]
     pub fn default_threads(cores: u32) -> u32 {
@@ -76,6 +84,17 @@ mod tests {
         assert_eq!(Settings::default_threads(0), 1);
         assert_eq!(Settings::default_threads(64), 8);
         assert!(Settings::default_memory_limit(16 << 30) <= 8 << 30);
+    }
+
+    #[test]
+    fn small_images_get_few_threads() {
+        let settings = Settings { threads: 8, memory_limit: 1 << 30 };
+        assert_eq!(settings.threads_for(0, 1 << 16), 1);
+        assert_eq!(settings.threads_for(256 * 256, 1 << 18), 1);
+        assert_eq!(settings.threads_for(1024 * 1024, 1 << 18), 4);
+        assert_eq!(settings.threads_for(4096 * 4096, 1 << 18), 8);
+        assert_eq!(settings.threads_for(u64::MAX, 0), 8);
+        assert_eq!(Settings { threads: 1, ..settings }.threads_for(u64::MAX, 1), 1);
     }
 
     #[test]
