@@ -21,6 +21,7 @@ wic-codec-jp2 = { path = "../codecs/wic-codec-jp2" }
 wic-codec-jxl = { path = "../codecs/wic-codec-jxl" }
 wic-codec-jxr = { path = "../codecs/wic-codec-jxr" }
 wic-codec-avif = { path = "../codecs/wic-codec-avif" }
+wic-codec-heif = { path = "../codecs/wic-codec-heif", optional = true }
 windows = { version = "0.101", features = [
     "Win32_Graphics_Imaging",
     "Win32_System_Com",
@@ -39,7 +40,7 @@ tracelogging = "1.2"
 [features]
 default = ["heic"]
 # Builds the HEIC codec: libheif with libde265 and Kvazaar
-heic = []
+heic = ["dep:wic-codec-heif"]
 
 [lints]
 workspace = true

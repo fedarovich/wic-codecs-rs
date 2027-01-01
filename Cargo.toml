@@ -10,6 +10,7 @@ members = [
     "crates/codecs/wic-codec-jxl",
     "crates/codecs/wic-codec-jxr",
     "crates/codecs/wic-codec-avif",
+    "crates/codecs/wic-codec-heif",
     "crates/sys/jpeg-sys",
     "crates/sys/webp-sys",
     "crates/sys/jxl-sys",

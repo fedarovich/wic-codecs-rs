@@ -1,7 +1,9 @@
 //! The format backends behind the COM objects.
 
+#[cfg(not(feature = "heic"))]
+use wic_codecs_core::Error;
 use wic_codecs_core::formats::FormatId;
-use wic_codecs_core::{Decoder, Encoder, Error, Result, Sink, Source};
+use wic_codecs_core::{Decoder, Encoder, Result, Sink, Source};
 
 /// Opens a file with the decoder of a format. The header is read; pixels are not.
 pub(crate) fn open_decoder(format: FormatId, source: Box<dyn Source>) -> Result<Box<dyn Decoder>> {
@@ -12,7 +14,10 @@ pub(crate) fn open_decoder(format: FormatId, source: Box<dyn Source>) -> Result<
         FormatId::Jpeg2000 => wic_codec_jp2::open(source),
         FormatId::JpegXr => wic_codec_jxr::open(source),
         FormatId::Avif => wic_codec_avif::open(source),
-        _ => Err(Error::unsupported(format!("the {format:?} decoder is not part of this build"))),
+        #[cfg(feature = "heic")]
+        FormatId::Heic => wic_codec_heif::open(source),
+        #[cfg(not(feature = "heic"))]
+        FormatId::Heic => Err(Error::unsupported("the HEIC decoder is not part of this build")),
     }
 }
 
@@ -25,6 +30,9 @@ pub(crate) fn create_encoder(format: FormatId, sink: Box<dyn Sink>) -> Result<Bo
         FormatId::Jpeg2000 => wic_codec_jp2::create(sink),
         FormatId::JpegXr => wic_codec_jxr::create(sink),
         FormatId::Avif => wic_codec_avif::create(sink),
-        _ => Err(Error::unsupported(format!("the {format:?} encoder is not part of this build"))),
+        #[cfg(feature = "heic")]
+        FormatId::Heic => wic_codec_heif::create(sink),
+        #[cfg(not(feature = "heic"))]
+        FormatId::Heic => Err(Error::unsupported("the HEIC encoder is not part of this build")),
     }
 }

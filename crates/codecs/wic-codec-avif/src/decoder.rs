@@ -7,7 +7,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use avif_sys::*;
 use wic_codecs_core::{
     Access, AnimationInfo, ContainerInfo, DecodeRequest, Decoder, Error, FrameInfo, Metadata, PixelFormat,
-    Rect, Result, Scaling, Settings, Source, try_zeroed,
+    Rect, Result, Scaling, Settings, Source, tiff, try_zeroed,
 };
 
 use crate::common::{Layout, chroma_shifts, layout, read_error, rows};
@@ -102,44 +102,6 @@ impl Orientation {
             1 => (width - 1 - y, x),
             2 => (width - 1 - x, height - 1 - y),
             _ => (y, height - 1 - x),
-        }
-    }
-}
-
-/// Makes EXIF data say that the picture is upright.
-///
-/// In this format the orientation of a picture is in its rotation and mirror properties, which the decoder
-/// applies; the orientation of the EXIF data is to be ignored, and a reader that applied it too would turn
-/// the picture twice.
-fn upright(exif: &mut [u8]) {
-    const ORIENTATION: u16 = 0x0112;
-    const SHORT: u16 = 3;
-    let big_endian = match exif.get(..4) {
-        Some(b"MM\0*") => true,
-        Some(b"II*\0") => false,
-        _ => return,
-    };
-    let short = |bytes: &[u8]| {
-        let bytes = [bytes[0], bytes[1]];
-        if big_endian { u16::from_be_bytes(bytes) } else { u16::from_le_bytes(bytes) }
-    };
-    let long = |bytes: &[u8]| {
-        let bytes = [bytes[0], bytes[1], bytes[2], bytes[3]];
-        if big_endian { u32::from_be_bytes(bytes) } else { u32::from_le_bytes(bytes) }
-    };
-    let Some(directory) = exif.get(4..8).map(|offset| long(offset) as usize) else { return };
-    let Some(count) =
-        exif.get(directory..).and_then(|rest| rest.get(..2)).map(|count| usize::from(short(count)))
-    else {
-        return;
-    };
-    for index in 0..count {
-        let start = directory + 2 + index * 12;
-        let Some(entry) = exif.get(start..start + 12) else { return };
-        if short(entry) == ORIENTATION && short(&entry[2..]) == SHORT && long(&entry[4..]) == 1 {
-            let one = if big_endian { 1u16.to_be_bytes() } else { 1u16.to_le_bytes() };
-            exif[start + 8..start + 10].copy_from_slice(&one);
-            return;
         }
     }
 }
@@ -323,7 +285,7 @@ impl AvifDecoder {
                 let found = unsafe { avifGetExifTiffHeaderOffset(exif.as_ptr(), exif.len(), &mut offset) };
                 (found == AVIF_RESULT_OK && offset < exif.len()).then(|| {
                     let mut exif = exif[offset..].to_vec();
-                    upright(&mut exif);
+                    tiff::set_upright(&mut exif);
                     exif
                 })
             }),

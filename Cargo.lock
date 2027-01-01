@@ -415,6 +415,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "wic-codec-heif"
+version = "0.1.0"
+dependencies = [
+ "wcr-heif-sys",
+ "wic-codecs-core",
+]
+
+[[package]]
 name = "wic-codec-jp2"
 version = "0.1.0"
 dependencies = [
@@ -460,6 +468,7 @@ version = "0.1.0"
 dependencies = [
  "tracelogging",
  "wic-codec-avif",
+ "wic-codec-heif",
  "wic-codec-jp2",
  "wic-codec-jpeg",
  "wic-codec-jxl",
