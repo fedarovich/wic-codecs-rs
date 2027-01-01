@@ -244,7 +244,8 @@ jobs:
         if: env.BUILD_INSTALLERS == 'true'
         shell: pwsh
         run: |
-          $options = @('--arch', 'x86,x64,arm64', '--no-build', '--accept-wix-eula')
+          # With each installer, one of a later version that the installer test replaces it with
+          $options = @('--arch', 'x86,x64,arm64', '--no-build', '--accept-wix-eula', '--upgrade-installer')
           if ('${{ matrix.flavor }}' -eq 'noheic') { $options += '--no-heic' }
           if ('${{ inputs.version }}') { $options += @('--version', '${{ inputs.version }}') }
           cargo xtask dist @options
@@ -256,11 +257,12 @@ jobs:
           path: tests
 
       # Installs for the current user, then for all users, and removes both: 64-bit and 32-bit programs must find
-      # the formats an installation selects by itself, and nothing once the product is gone
+      # the formats an installation selects by itself, and nothing once the product is gone. A later version that
+      # replaces an installation must keep the settings stored with it
       - name: Install, check the registration, uninstall
         if: env.BUILD_INSTALLERS == 'true'
         shell: pwsh
-        run: ./tools/test-installer.ps1 -Installer (Get-Item artifacts/${{ matrix.flavor }}/msi/*-x64.msi).FullName -Tests tests/tests-${{ matrix.flavor }}-x64, tests/tests-${{ matrix.flavor }}-x86 -AllUsers
+        run: ./tools/test-installer.ps1 -Installer (Get-Item artifacts/${{ matrix.flavor }}/msi/*-x64.msi).FullName -Upgrade (Get-Item artifacts/${{ matrix.flavor }}/upgrade/*-x64.msi).FullName -Tests tests/tests-${{ matrix.flavor }}-x64, tests/tests-${{ matrix.flavor }}-x86 -AllUsers
 
       - name: Upload the installers
         if: env.BUILD_INSTALLERS == 'true'

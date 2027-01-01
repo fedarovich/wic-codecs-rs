@@ -52,7 +52,8 @@ Plain Cargo commands build for the host (x64) and link `vcpkg_installed/x64`. An
 - **ARM64** is cross-built here but cannot run here: `cargo xtask test-bundle --arch arm64` copies the test
   programs to `artifacts/<flavor>/tests/arm64`, and `tools/run-tests.ps1` runs them on an ARM64 machine (CI does
   this on a `windows-11-arm` runner). `tools/test-installer.ps1` installs an MSI, checks the registration and
-  removes it.
+  removes it; with `-Upgrade` and the MSI of a later version (`cargo xtask dist --upgrade-installer`) it also
+  replaces an installation and checks that its settings are kept.
 - `cargo xtask bindgen` regenerates the committed FFI declarations (`crates/sys/*/src/bindings.rs`) after a
   change of library versions; it needs LLVM.
 

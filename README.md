@@ -96,7 +96,8 @@ msiexec /i WicCodecsRs-0.9.0-x64.msi /qn ALLUSERS=1 ADDLOCAL=Codecs,FormatJpegXl
 msiexec /i WicCodecsRs-0.9.0-x64.msi /qn ADDLOCAL=ALL
 ```
 
-Two more properties store [settings](#settings) with the installation: `THREADS` and `MEMORYLIMITMB`.
+Two more properties store [settings](#settings) with the installation: `THREADS` and `MEMORYLIMITMB`. A later
+version that replaces the installation keeps them, unless it is given other values.
 
 ```powershell
 msiexec /i WicCodecsRs-0.9.0-x64.msi /qn THREADS=4 MEMORYLIMITMB=2048
@@ -719,7 +720,8 @@ cargo xtask test --arch x64 --dll
 runs the integration tests against the release DLL in `artifacts/` instead of the code linked into the tests.
 `cargo xtask test-bundle` copies the test programs to `artifacts/<flavor>/tests/<arch>` for a machine without
 Rust, where `tools/run-tests.ps1` runs them; `tools/test-installer.ps1` installs an MSI, checks what it
-registered, removes it and checks that nothing is left.
+registered, removes it and checks that nothing is left. Given a second MSI of a later version (`-Upgrade`; `cargo
+xtask dist --upgrade-installer` builds one), it also checks that replacing an installation keeps its settings.
 
 ```powershell
 cargo bench -p wic-codecs-bench

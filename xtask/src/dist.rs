@@ -50,6 +50,12 @@ pub(crate) struct DistArgs {
     #[arg(long)]
     pub(crate) no_installer: bool,
 
+    /// Also builds each installer a second time as a version later than any release, into
+    /// `artifacts/<flavor>/upgrade`: what `tools/test-installer.ps1 -Upgrade` replaces the real one with.
+    /// Such an installer is for that test only.
+    #[arg(long)]
+    pub(crate) upgrade_installer: bool,
+
     /// Takes the DLLs, the forwarder and the licence notices as they lie in `artifacts/<flavor>`, built by
     /// `cargo xtask build`, `forwarder` and `notices` before, perhaps on another machine.
     #[arg(long)]
@@ -65,10 +71,13 @@ fn contents(arch: Arch) -> &'static [Arch] {
     }
 }
 
-/// Returns the file name of the installer of an architecture and flavor.
-pub(crate) fn installer_name(arch: Arch, no_heic: bool) -> String {
+/// The version of the installers that only exist to replace another one in a test.
+const UPGRADE_VERSION: &str = "99.0.0";
+
+/// Returns the file name of the installer of an architecture, flavor and version.
+fn installer_name(arch: Arch, no_heic: bool, version: &str) -> String {
     let flavor = if no_heic { "NoHeic-" } else { "" };
-    format!("WicCodecsRs-{flavor}{}-{}.msi", formats::VERSION, arch.name())
+    format!("WicCodecsRs-{flavor}{version}-{}.msi", arch.name())
 }
 
 /// Runs `cargo xtask dist`.
@@ -117,8 +126,14 @@ pub(crate) fn run(args: &DistArgs) -> TaskResult {
         eprintln!("Done: {}", artifacts.display());
         return Ok(());
     }
-    let output = artifacts.join("msi");
-    for arch in installers {
+    // The installers, and with the option the ones of a later version that a test replaces them with
+    let mut builds = vec![(formats::VERSION, "msi", "obj")];
+    if args.upgrade_installer {
+        builds.push((UPGRADE_VERSION, "upgrade", "obj-upgrade"));
+    }
+    let list = installers.iter().flat_map(|arch| builds.iter().map(move |build| (*arch, *build)));
+    for (arch, (version, folder, intermediate)) in list {
+        let output = artifacts.join(folder);
         let mut command = Command::new("dotnet");
         command
             .current_dir(repo_root())
@@ -127,18 +142,21 @@ pub(crate) fn run(args: &DistArgs) -> TaskResult {
             .args(["--configuration", "Release", "--nologo"])
             .arg(format!("-p:Platform={}", arch.name()))
             .arg(format!("-p:NoHeic={no_heic}"))
-            .arg(format!("-p:Version={}", formats::VERSION))
+            .arg(format!("-p:Version={version}"))
             .arg(format!("-p:CodecBinRoot={}", artifacts.join("bin").display()))
             .arg(format!("-p:GeneratedWxs={}", generated.display()))
             .arg(format!("-p:NoticesFile={}", notices.display()))
             .arg(format!("-p:LicenseFile={}", artifacts.join("generated").join("LICENSE.txt").display()))
-            .arg(format!("-p:IntermediateOutputPath={}\\", artifacts.join("obj").join(arch.name()).display()))
+            .arg(format!(
+                "-p:IntermediateOutputPath={}\\",
+                artifacts.join(intermediate).join(arch.name()).display()
+            ))
             .arg(format!("-p:OutputPath={}\\", output.display()));
         if args.accept_wix_eula {
             command.arg("-p:AcceptEula=wix7");
         }
         run_command(&mut command)?;
-        let installer = output.join(installer_name(arch, no_heic));
+        let installer = output.join(installer_name(arch, no_heic, version));
         if !installer.is_file() {
             return Err(format!("the build did not write {}", installer.display()).into());
         }
@@ -154,8 +172,11 @@ mod tests {
     #[test]
     fn installers_are_named_after_flavor_version_and_architecture() {
         let version = formats::VERSION;
-        assert_eq!(installer_name(Arch::X64, false), format!("WicCodecsRs-{version}-x64.msi"));
-        assert_eq!(installer_name(Arch::Arm64, true), format!("WicCodecsRs-NoHeic-{version}-arm64.msi"));
+        assert_eq!(installer_name(Arch::X64, false, version), format!("WicCodecsRs-{version}-x64.msi"));
+        assert_eq!(
+            installer_name(Arch::Arm64, true, version),
+            format!("WicCodecsRs-NoHeic-{version}-arm64.msi")
+        );
     }
 
     #[test]

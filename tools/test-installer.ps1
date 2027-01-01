@@ -9,6 +9,9 @@
     step selected must be there and every other format must not. After every removal the registry is searched for
     what the product may have left behind.
 
+    With -Upgrade the installer is also installed with settings and then replaced by that second installer, which
+    is given no settings: the ones the first installation stored must still be there, also after a repair.
+
     Pass one directory of test programs per kind of program to check: on 64-bit Windows the x64 (or arm64) programs
     see what 64-bit programs see, the x86 programs what 32-bit programs see. "cargo xtask test-bundle" makes them.
 
@@ -26,17 +29,23 @@
 
 .PARAMETER Selection
     The formats of the installation with a selection, as keys of the format table.
+
+.PARAMETER Upgrade
+    An MSI file that replaces the installer: a later version of it, which "cargo xtask dist --upgrade-installer"
+    builds.
 #>
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)] [string] $Installer,
     [Parameter(Mandatory)] [string[]] $Tests,
     [switch] $AllUsers,
-    [string[]] $Selection = @('Jpeg', 'Avif')
+    [string[]] $Selection = @('Jpeg', 'Avif'),
+    [string] $Upgrade
 )
 
 $ErrorActionPreference = 'Stop'
 $Installer = (Resolve-Path $Installer).Path
+if ($Upgrade) { $Upgrade = (Resolve-Path $Upgrade).Path }
 # "powershell -File" hands a list over as one string with commas in it
 $Tests = @($Tests | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
 $Selection = @($Selection | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
@@ -107,18 +116,23 @@ if ($before.Count -gt 0) {
     throw "The codecs are already registered on this machine ($($before[0]) ...): remove them before running this test."
 }
 
-# The settings the installer stores are where the codecs read them: in the 64-bit view of the registry
-function Test-Settings {
+# The settings the installer stores are where the codecs read them: in the 64-bit view of the registry, of the
+# machine (LocalMachine) or of the user (CurrentUser), and as numbers
+function Test-Settings([string] $Hive, [string] $After) {
     $view = if ([Environment]::Is64BitOperatingSystem) { 'Registry64' } else { 'Registry32' }
-    $machine = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', $view)
-    $key = $machine.OpenSubKey('Software\WicCodecsRs')
-    if (-not $key) { throw 'The installer did not write HKLM\Software\WicCodecsRs.' }
+    $root = [Microsoft.Win32.RegistryKey]::OpenBaseKey($Hive, $view)
+    $key = $root.OpenSubKey('Software\WicCodecsRs')
+    if (-not $key) { throw "Software\WicCodecsRs of $Hive does not exist after $After." }
     $threads = $key.GetValue('Threads')
     $memory = $key.GetValue('MemoryLimitMB')
     if ($threads -ne 3 -or $memory -ne 512) {
-        throw "The settings are Threads=$threads and MemoryLimitMB=$memory, not 3 and 512."
+        throw "After $After the settings are Threads=$threads and MemoryLimitMB=$memory, not 3 and 512."
     }
-    Write-Host 'The settings are stored.'
+    foreach ($name in 'Threads', 'MemoryLimitMB') {
+        $kind = $key.GetValueKind($name)
+        if ($kind -ne 'DWord') { throw "After $After the setting $name is stored as $kind, not as a number." }
+    }
+    Write-Host "The settings are stored after $After."
 }
 
 # Installs, checks what is registered, removes the product whatever the check said, and checks that it is gone
@@ -126,7 +140,7 @@ function Test-Installation([string] $Name, [string] $Step, [string[]] $Propertie
     Invoke-Installer "install-$Name" (@('/i', "`"$Installer`"") + $Properties)
     try {
         Test-Registration $Expected
-        if ($Properties -contains 'THREADS=3') { Test-Settings }
+        if ($Properties -contains 'THREADS=3') { Test-Settings 'LocalMachine' 'the installation' }
     }
     finally {
         Invoke-Installer "remove-$Name" @('/x', "`"$Installer`"")
@@ -134,7 +148,31 @@ function Test-Installation([string] $Name, [string] $Step, [string[]] $Propertie
     Assert-Removed $Step
 }
 
+# Installs with settings and replaces the product by a later version that is given none. Replacing removes the
+# first product, and the settings it stored with it: the later version must have stored them again. A repair
+# writes them once more, and removing the later version leaves nothing of either.
+function Test-Upgrade([string] $Name, [string] $Step, [string[]] $Scope, [string] $Hive) {
+    Invoke-Installer "install-$Name" (@('/i', "`"$Installer`"") + $Scope + @('THREADS=3', 'MEMORYLIMITMB=512'))
+    $installed = $Installer
+    try {
+        Test-Settings $Hive 'the installation'
+        Invoke-Installer "upgrade-$Name" (@('/i', "`"$Upgrade`"") + $Scope)
+        $installed = $Upgrade
+        Test-Registration 'default'
+        Test-Settings $Hive 'the later version replaced it'
+        Invoke-Installer "repair-$Name" @('/fomus', "`"$Upgrade`"")
+        Test-Settings $Hive 'a repair'
+    }
+    finally {
+        Invoke-Installer "remove-$Name" @('/x', "`"$installed`"")
+    }
+    Assert-Removed $Step
+}
+
 Test-Installation 'user' 'an installation for the current user' @() 'default'
+if ($Upgrade) {
+    Test-Upgrade 'user-upgrade' 'a later version replaced an installation for the current user' @() 'CurrentUser'
+}
 
 if ($AllUsers) {
     Test-Installation 'machine' 'an installation for all users' @('ALLUSERS=1') 'default'
@@ -142,6 +180,10 @@ if ($AllUsers) {
     $features = @('Codecs') + @($Selection | ForEach-Object { "Format$_" })
     Test-Installation 'selection' 'an installation of selected formats' `
         @('ALLUSERS=1', "ADDLOCAL=$($features -join ',')", 'THREADS=3', 'MEMORYLIMITMB=512') ($Selection -join ',')
+
+    if ($Upgrade) {
+        Test-Upgrade 'machine-upgrade' 'a later version replaced an installation for all users' @('ALLUSERS=1') 'LocalMachine'
+    }
 }
 
 Write-Host 'The installer registers and removes the codecs as expected.'

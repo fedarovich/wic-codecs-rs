@@ -64,9 +64,39 @@
     <!--
       The settings of the codecs (see "Settings" in the README) can be given on the command line of msiexec:
       THREADS=4 MEMORYLIMITMB=2048. A property that is not given leaves its setting alone.
+
+      A version that replaces another removes it first, and the settings it stored with it. So the values are read
+      before that, and stored again by the new version when the property is not given. They are read as the registry
+      holds them, a number as "#4", which is how the Registry table writes a number back. Only a package that
+      replaces one, or that is repaired, takes a value over: what somebody wrote into the registry by hand is not
+      made part of a first installation, which would remove it when it is removed.
     -->
     <Property Id="THREADS" Secure="yes" />
     <Property Id="MEMORYLIMITMB" Secure="yes" />
+    <Property Id="STOREDTHREADSUSER" Secure="yes">
+      <RegistrySearch Id="ThreadsOfUser" Root="HKCU" Key="Software\WicCodecsRs" Name="Threads" Type="raw" />
+    </Property>
+    <Property Id="STOREDTHREADSMACHINE" Secure="yes">
+      <RegistrySearch Id="ThreadsOfMachine" Root="HKLM" Key="Software\WicCodecsRs" Name="Threads" Type="raw" />
+    </Property>
+    <Property Id="STOREDMEMORYLIMITUSER" Secure="yes">
+      <RegistrySearch Id="MemoryLimitOfUser" Root="HKCU" Key="Software\WicCodecsRs" Name="MemoryLimitMB" Type="raw" />
+    </Property>
+    <Property Id="STOREDMEMORYLIMITMACHINE" Secure="yes">
+      <RegistrySearch Id="MemoryLimitOfMachine" Root="HKLM" Key="Software\WicCodecsRs" Name="MemoryLimitMB" Type="raw" />
+    </Property>
+    <SetProperty Action="SetThreadsGiven" Id="THREADSVALUE" Value="#[THREADS]" After="AppSearch" Sequence="execute"
+                 Condition="THREADS" />
+    <SetProperty Action="SetThreadsOfMachine" Id="THREADSVALUE" Value="[STOREDTHREADSMACHINE]" After="AppSearch" Sequence="execute"
+                 Condition="NOT THREADS AND STOREDTHREADSMACHINE AND ALLUSERS = 1 AND (WIX_UPGRADE_DETECTED OR Installed)" />
+    <SetProperty Action="SetThreadsOfUser" Id="THREADSVALUE" Value="[STOREDTHREADSUSER]" After="AppSearch" Sequence="execute"
+                 Condition="NOT THREADS AND STOREDTHREADSUSER AND NOT (ALLUSERS = 1) AND (WIX_UPGRADE_DETECTED OR Installed)" />
+    <SetProperty Action="SetMemoryLimitGiven" Id="MEMORYLIMITVALUE" Value="#[MEMORYLIMITMB]" After="AppSearch" Sequence="execute"
+                 Condition="MEMORYLIMITMB" />
+    <SetProperty Action="SetMemoryLimitOfMachine" Id="MEMORYLIMITVALUE" Value="[STOREDMEMORYLIMITMACHINE]" After="AppSearch" Sequence="execute"
+                 Condition="NOT MEMORYLIMITMB AND STOREDMEMORYLIMITMACHINE AND ALLUSERS = 1 AND (WIX_UPGRADE_DETECTED OR Installed)" />
+    <SetProperty Action="SetMemoryLimitOfUser" Id="MEMORYLIMITVALUE" Value="[STOREDMEMORYLIMITUSER]" After="AppSearch" Sequence="execute"
+                 Condition="NOT MEMORYLIMITMB AND STOREDMEMORYLIMITUSER AND NOT (ALLUSERS = 1) AND (WIX_UPGRADE_DETECTED OR Installed)" />
 
     <StandardDirectory Id="ProgramFiles6432Folder">
       <Directory Id="APPLICATIONFOLDER" Name="WIC Codecs RS">
@@ -135,14 +165,15 @@
 
   <!--
     The codecs read their settings from Software\WicCodecsRs, 32-bit programs from the same key as 64-bit programs.
+    The values are the ones set above: "#4" is written as the number 4.
   -->
   <Fragment>
     <ComponentGroup Id="Settings" Directory="APPLICATIONFOLDER">
-      <Component Id="SettingThreads" Guid="6C5B0A3E-3D2B-4B43-9C0F-1F4B7C4D7A01" Condition="THREADS">
-        <RegistryValue Root="HKMU" Key="Software\WicCodecsRs" Name="Threads" Type="integer" Value="[THREADS]" KeyPath="yes" />
+      <Component Id="SettingThreads" Guid="6C5B0A3E-3D2B-4B43-9C0F-1F4B7C4D7A01" Condition="THREADSVALUE">
+        <RegistryValue Root="HKMU" Key="Software\WicCodecsRs" Name="Threads" Type="string" Value="[THREADSVALUE]" KeyPath="yes" />
       </Component>
-      <Component Id="SettingMemoryLimit" Guid="6C5B0A3E-3D2B-4B43-9C0F-1F4B7C4D7A02" Condition="MEMORYLIMITMB">
-        <RegistryValue Root="HKMU" Key="Software\WicCodecsRs" Name="MemoryLimitMB" Type="integer" Value="[MEMORYLIMITMB]" KeyPath="yes" />
+      <Component Id="SettingMemoryLimit" Guid="6C5B0A3E-3D2B-4B43-9C0F-1F4B7C4D7A02" Condition="MEMORYLIMITVALUE">
+        <RegistryValue Root="HKMU" Key="Software\WicCodecsRs" Name="MemoryLimitMB" Type="string" Value="[MEMORYLIMITVALUE]" KeyPath="yes" />
       </Component>
     </ComponentGroup>
   </Fragment>
