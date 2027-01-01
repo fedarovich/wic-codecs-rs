@@ -563,20 +563,30 @@ pub static AVIF: &[O] = &[
 
 /// The options of the HEIC encoder (libheif with Kvazaar, libjpeg-turbo and OpenJPEG).
 pub static HEIC: &[O] = &[
-    O::u8("Compression", 0, "Codec of the image (0 = HEVC, 1 = JPEG, 2 = JPEG 2000, 3 = uncompressed)."),
-    O::bool("Lossless", false, "Lossless compression."),
-    O::f32("ImageQuality", 0.5, "Quality of lossy compression, 0 to 1."),
+    O::u8(
+        "Compression",
+        0,
+        "Codec of the pictures (0 = HEVC, 1 = JPEG, 2 = JPEG 2000, 3 = uncompressed). HEVC and JPEG store 8 bits \
+         with the chroma at half the resolution.",
+    ),
+    O::bool(
+        "Lossless",
+        false,
+        "Lossless compression. Exact with JPEG 2000 and without compression; with HEVC exact for gray pixels, \
+         since the chroma of colors is stored at half the resolution.",
+    ),
+    O::f32("ImageQuality", 0.5, "Quality of lossy HEVC and JPEG pictures, 0 to 1."),
     O::u8(
         "ChromaSubsampling",
         0,
-        "Chroma subsampling (0 = default of the encoder: 4:2:0, 1 = 4:2:0, 2 = 4:2:2, 3 = 4:4:4).",
+        "Chroma subsampling of JPEG 2000 pictures (0 = default of the encoder, 1 = 4:2:0, 2 = 4:2:2, 3 = 4:4:4).",
     ),
     O::i32(
         "BitDepth",
         0,
-        "Bits per sample; 0 = 8 for 8-bit pixels, the largest the codec supports for 16-bit pixels.",
+        "Bits per sample, 8 to 16, of JPEG 2000 and uncompressed pictures; 0 = those of the pixels.",
     ),
-    O::bool("PremultiplyAlpha", false, "Stores premultiplied alpha."),
+    O::bool("PremultiplyAlpha", false, "Stores colors multiplied by alpha, in HEVC and JPEG 2000 pictures."),
     O::bool("SaveAlpha", true, "Stores the alpha channel of pixels that have one."),
     O::i32(
         "ColorPrimaries",
@@ -600,10 +610,31 @@ pub static HEIC: &[O] = &[
         "What several frames become (0 = an image sequence, 1 = a collection of still images).",
     ),
     O::u32("Timescale", 1000, "Time units per second of an image sequence; read from the first frame."),
+    O::i32(
+        "KeyframeInterval",
+        0,
+        "Largest distance between the key frames of an image sequence; 0 = the choice of the encoder.",
+    ),
+    O::u8(
+        "GopStructure",
+        1,
+        "How the pictures of an image sequence refer to each other (0 = not at all, 1 = to earlier ones).",
+    ),
+    O::u32(
+        "TileSize",
+        0,
+        "Side of the tiles of a grid image, even and at least 64: an image larger than a tile is coded as a grid, \
+         tile row by tile row. 0 = tiles of 2048 pixels for images larger than 8192.",
+    ),
+    O::u8(
+        "Orientation",
+        0,
+        "Orientation a reader applies, as in EXIF (1 = upright ... 8); 0 = that of the EXIF data of the frame.",
+    ),
     O::str(
         "EncoderParameters",
         "",
-        "Parameters passed to the encoder plugin of libheif, as key=value separated by semicolons (\"preset=slow;tune=ssim\").",
+        "Parameters passed to the encoder plugin of libheif, as key=value separated by semicolons (\"chroma=444\").",
     ),
     FRAME_DURATION_OPTION,
     LOOP_COUNT_OPTION,

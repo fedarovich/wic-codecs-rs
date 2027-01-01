@@ -240,10 +240,81 @@ impl Directory {
     }
 }
 
+/// The tag of the orientation of a picture, and the type of its value.
+const ORIENTATION: u16 = 0x0112;
+const SHORT: u16 = 3;
+
+/// Finds the orientation of a picture in EXIF data: where its value lies, and whether it is big-endian.
+fn orientation_place(exif: &[u8]) -> Option<(usize, bool)> {
+    let big_endian = match exif.get(..4)? {
+        b"MM\0*" => true,
+        b"II*\0" => false,
+        _ => return None,
+    };
+    let short = |bytes: &[u8]| {
+        let bytes = [bytes[0], bytes[1]];
+        if big_endian { u16::from_be_bytes(bytes) } else { u16::from_le_bytes(bytes) }
+    };
+    let long = |bytes: &[u8]| {
+        let bytes = [bytes[0], bytes[1], bytes[2], bytes[3]];
+        if big_endian { u32::from_be_bytes(bytes) } else { u32::from_le_bytes(bytes) }
+    };
+    let directory = long(exif.get(4..8)?) as usize;
+    let count = usize::from(short(exif.get(directory..)?.get(..2)?));
+    for index in 0..count {
+        let start = directory.checked_add(2 + index * 12)?;
+        let entry = exif.get(start..start.checked_add(12)?)?;
+        if short(entry) == ORIENTATION && short(&entry[2..]) == SHORT && long(&entry[4..]) == 1 {
+            return Some((start + 8, big_endian));
+        }
+    }
+    None
+}
+
+/// Returns the orientation EXIF data gives a picture, 1 to 8, when it gives one.
+#[must_use]
+pub fn orientation(exif: &[u8]) -> Option<u16> {
+    let (place, big_endian) = orientation_place(exif)?;
+    let bytes = [exif[place], exif[place + 1]];
+    let value = if big_endian { u16::from_be_bytes(bytes) } else { u16::from_le_bytes(bytes) };
+    (1..=8).contains(&value).then_some(value)
+}
+
+/// Makes EXIF data say that the picture is upright, in place.
+///
+/// The formats built on HEIF keep the orientation of a picture in its rotation and mirror properties, which
+/// a decoder applies; the orientation of the EXIF data is to be ignored there, and a reader that applied it
+/// as well would turn the picture twice.
+pub fn set_upright(exif: &mut [u8]) {
+    if let Some((place, big_endian)) = orientation_place(exif) {
+        let one = if big_endian { 1u16.to_be_bytes() } else { 1u16.to_le_bytes() };
+        exif[place..place + 2].copy_from_slice(&one);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    #[test]
+    fn the_orientation_is_found_and_reset() {
+        let mut little = b"II*\0\x08\0\0\0\x01\0\x12\x01\x03\0\x01\0\0\0\x06\0\0\0\0\0\0\0".to_vec();
+        let mut big = b"MM\0*\0\0\0\x08\0\x01\x01\x12\0\x03\0\0\0\x01\0\x08\0\0\0\0\0\0".to_vec();
+        assert_eq!((orientation(&little), orientation(&big)), (Some(6), Some(8)));
+        set_upright(&mut little);
+        set_upright(&mut big);
+        assert_eq!((orientation(&little), orientation(&big)), (Some(1), Some(1)));
+        for broken in [
+            &b""[..],
+            b"II*\0",
+            b"II*\0\xFF\xFF\xFF\xFF",
+            b"II*\0\x08\0\0\0\x09\0\x12\x01",
+            b"XX*\0\x08\0\0\0",
+        ] {
+            assert_eq!(orientation(broken), None);
+            set_upright(&mut broken.to_vec());
+        }
+    }
     fn data(tag: u16, kind: u16, count: u32, bytes: &[u8]) -> Entry {
         Entry { tag, kind, count, value: Value::Data(bytes.to_vec()) }
     }

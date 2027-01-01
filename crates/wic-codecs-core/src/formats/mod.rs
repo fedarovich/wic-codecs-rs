@@ -410,8 +410,12 @@ static FORMATS: [Format; 7] = [
             exact(4, b"ftyphevs"),
             exact(4, b"ftypmif1"),
             exact(4, b"ftypmsf1"),
+            exact(4, b"ftypmif2"),
+            exact(4, b"ftypmiaf"),
             exact(4, b"ftypj2ki"),
+            exact(4, b"ftypj2is"),
             exact(4, b"ftypjpeg"),
+            exact(4, b"ftypjpgs"),
         ],
         wic_container: Some(Guid(0xe1e62521_6787_405b_a339_500715b5763f)),
         decoder_formats: &[
