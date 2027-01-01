@@ -2,7 +2,9 @@
 
 #![allow(clippy::unwrap_used, reason = "tests fail by panicking")]
 
-use std::io::Cursor;
+use std::io::{self, Cursor, Read, Seek, SeekFrom};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use wic_codec_heif::{HeifDecoder, create, open};
 use wic_codecs_core::formats::options::HEIC;
@@ -778,4 +780,57 @@ fn damaged_files_do_no_harm() {
             let _ = attempt(broken.clone(), if round % 3 == 0 { tiled } else { open });
         }
     }
+}
+
+/// A file that cannot be read while its switch is on.
+struct Flaky {
+    file: Cursor<Vec<u8>>,
+    broken: Arc<AtomicBool>,
+}
+
+impl Read for Flaky {
+    fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+        if self.broken.load(Ordering::Relaxed) {
+            return Err(io::Error::other("the stream failed"));
+        }
+        self.file.read(buffer)
+    }
+}
+
+impl Seek for Flaky {
+    fn seek(&mut self, position: SeekFrom) -> io::Result<u64> {
+        self.file.seek(position)
+    }
+}
+
+#[test]
+fn a_sequence_survives_a_stream_that_fails_when_it_starts_over() {
+    let format = P::Bgr24;
+    let pictures = frames(format, 4);
+    let set = exact(UNCOMPRESSED, &[("FrameDuration", V::U32(40))]);
+    let list: Vec<(FrameParams, &[u8], &OptionSet)> =
+        pictures.iter().map(|picture| (params(format, WIDTH, HEIGHT), &picture[..], &set)).collect();
+    let file = encode_frames(create, &list, 16).unwrap();
+    let broken = Arc::new(AtomicBool::new(false));
+    let source = Flaky { file: Cursor::new(file.clone()), broken: Arc::clone(&broken) };
+    let mut decoder = open(Box::new(source)).unwrap();
+    let stride = format.row_bytes(WIDTH);
+    let request =
+        DecodeRequest { scaled_width: WIDTH, scaled_height: HEIGHT, rect: Rect::full(WIDTH, HEIGHT), format };
+    let mut decode = |index: u32| -> Result<Vec<u8>> {
+        let mut pixels = vec![0u8; stride * HEIGHT as usize];
+        decoder.decode(index, &request, &mut pixels, stride)?;
+        Ok(pixels)
+    };
+    let expected = |index: u32| decode_frame(open, &file, index, Some(format)).unwrap().1;
+    assert!(decode(2).unwrap() == expected(2));
+    // An earlier picture has the file read again from its start, which fails
+    broken.store(true, Ordering::Relaxed);
+    assert!(decode(0).is_err());
+    assert!(decode(1).is_err());
+    // The decoder is where it was: it goes on with the pictures that follow, and starts over when it can
+    broken.store(false, Ordering::Relaxed);
+    assert!(decode(3).unwrap() == expected(3));
+    assert!(decode(0).unwrap() == expected(0));
+    assert!(decode(2).unwrap() == expected(2));
 }

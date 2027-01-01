@@ -566,9 +566,13 @@ impl HeifDecoder {
             return Ok(());
         }
         self.cache.clear();
-        *track = Track(std::ptr::null_mut());
-        self.context = load(&mut self.input)?;
-        *track = Self::track(&self.context, timing)?;
+        // The file is read again before the track that is in use is given up: a stream that fails here
+        // leaves the decoder as it was, with a track that is valid
+        let context = load(&mut self.input)?;
+        let fresh = Self::track(&context, timing)?;
+        // The old track is released here, before the file it is of
+        *track = fresh;
+        self.context = context;
         *next = 0;
         Ok(())
     }
