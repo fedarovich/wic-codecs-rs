@@ -654,7 +654,9 @@ cargo xtask deps --arch x64
 ```
 
 builds the native libraries for an architecture (`x86`, `x64`, `arm64`, or several separated by commas) into
-`vcpkg_installed/`. This takes a while the first time. Then the usual commands work:
+`vcpkg_installed/`. This takes a while the first time. The libraries are the ports of vcpkg at the baseline of
+`vcpkg.json`, except libaom: its port in `vcpkg-overlay/` builds the ARM64 code of the AV1 encoder, which the port
+of vcpkg turns off on Windows. Then the usual commands work:
 
 ```powershell
 cargo build --release -p wic-codecs
@@ -975,8 +977,6 @@ Where a decoder does not read the file of this project, every decoder reads the 
 - HEVC pictures are written with 8 bits and the chroma at half the resolution, which is what the HEVC encoder
   (Kvazaar) does. The `Compression` option of the HEIC encoder writes JPEG 2000 or uncompressed pictures with
   more bits and every chroma layout, and without loss; other software rarely reads those.
-- The AV1 encoder (libaom) is built without its ARM assembly: AVIF encoding is slow in ARM64 programs. Decoding
-  (dav1d) is not affected.
 - A WebP file is read into memory whole before it is decoded.
 
 ## Licence
