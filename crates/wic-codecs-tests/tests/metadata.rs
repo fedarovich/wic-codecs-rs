@@ -4,10 +4,10 @@
 
 use wic_codecs_core::OptionValue as V;
 use wic_codecs_core::PixelFormat as P;
-use wic_codecs_core::formats::{self, FormatId};
+use wic_codecs_core::formats::FormatId;
 use wic_codecs_tests::{
-    Encoding, Item, Picture, factory, open, profile, query, query_paths, set_profile, set_query, stream,
-    write_frame,
+    Encoding, Item, Picture, available, factory, open, profile, query, query_paths, quick, set_profile,
+    set_query, stream, write_frame,
 };
 use windows::Win32::Foundation::{S_FALSE, S_OK};
 use windows::Win32::Graphics::Imaging::{
@@ -20,16 +20,7 @@ use windows_core::Interface;
 
 /// Every format of this build.
 fn all() -> impl Iterator<Item = FormatId> {
-    formats::available(cfg!(feature = "heic")).map(|format| format.id)
-}
-
-/// The options that keep a test quick.
-fn quick(id: FormatId) -> Vec<(&'static str, V)> {
-    match id {
-        FormatId::Avif => vec![("Speed", V::I32(10))],
-        FormatId::JpegXl => vec![("Effort", V::I32(1))],
-        _ => Vec::new(),
-    }
+    available().map(|format| format.id)
 }
 
 /// Where the directory of EXIF is in the files of a format.
@@ -207,7 +198,7 @@ fn color_profiles_travel_as_color_contexts() {
 
 #[test]
 fn animations_tell_their_timing() {
-    for format in formats::available(cfg!(feature = "heic")).filter(|format| format.animation) {
+    for format in available().filter(|format| format.animation) {
         let id = format.id;
         let encoding = Encoding::new(id).unwrap();
         for index in 0..3u32 {

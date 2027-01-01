@@ -19,12 +19,16 @@ wic-codecs = { path = "../wic-codecs", default-features = false }
 wic-codecs-core = { path = "../wic-codecs-core" }
 windows = { version = "0.101", features = [
     "Win32_Graphics_Imaging",
+    "Win32_Security",
+    "Win32_Security_Authorization",
     "Win32_System_Com",
     "Win32_System_Com_StructuredStorage",
     "Win32_System_LibraryLoader",
     "Win32_System_Memory",
     "Win32_System_Ole",
+    "Win32_System_ProcessStatus",
     "Win32_System_Registry",
+    "Win32_System_Threading",
     "Win32_System_Variant",
     "Win32_UI_Shell",
 ] }

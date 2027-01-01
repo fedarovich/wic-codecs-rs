@@ -9,15 +9,18 @@
 
 use std::ffi::c_void;
 use std::sync::OnceLock;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::time::Duration;
 
 use wic_codecs_core::formats::{self, Format, FormatId};
 use wic_codecs_core::testing;
 use wic_codecs_core::{OptionValue, PixelFormat};
-use windows::Win32::Foundation::E_FAIL;
+use windows::Win32::Foundation::{E_FAIL, E_INVALIDARG, E_POINTER};
 use windows::Win32::Graphics::Imaging::{
-    CLSID_WICImagingFactory, IWICBitmapDecoder, IWICBitmapEncoder, IWICBitmapFrameDecode,
-    IWICBitmapFrameEncode, IWICBitmapSource, IWICImagingFactory, IWICMetadataQueryReader,
-    IWICMetadataQueryWriter, WICBitmapEncoderNoCache, WICDecodeMetadataCacheOnDemand, WICRect,
+    CLSID_WICImagingFactory, IWICBitmap, IWICBitmapDecoder, IWICBitmapEncoder, IWICBitmapFrameDecode,
+    IWICBitmapFrameEncode, IWICBitmapSource, IWICBitmapSource_Impl, IWICImagingFactory,
+    IWICMetadataQueryReader, IWICMetadataQueryWriter, IWICPalette, WICBitmapEncoderNoCache,
+    WICDecodeMetadataCacheOnDemand, WICRect,
 };
 use windows::Win32::Graphics::Imaging::{GUID_VendorMicrosoft, WICConvertBitmapSource};
 use windows::Win32::System::Com::StructuredStorage::{
@@ -28,11 +31,13 @@ use windows::Win32::System::Com::{
     IClassFactory, IStream, STATFLAG_NONAME, STATSTG, STREAM_SEEK_SET,
 };
 use windows::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
+use windows::Win32::System::ProcessStatus::{GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS};
+use windows::Win32::System::Threading::GetCurrentProcess;
 use windows::Win32::System::Variant::{
     VARIANT, VT_EMPTY, VT_LPSTR, VT_LPWSTR, VT_UI1, VT_UI2, VT_UI4, VT_UNKNOWN,
 };
 use windows::Win32::UI::Shell::SHCreateMemStream;
-use windows_core::{BSTR, GUID, HRESULT, HSTRING, Interface, PSTR, PWSTR, s};
+use windows_core::{BSTR, GUID, HRESULT, HSTRING, Interface, PCSTR, PSTR, PWSTR, Ref, implement, s};
 
 /// The environment variable that names a built DLL to test instead of the linked-in codecs.
 pub const DLL_VARIABLE: &str = "WICCODECSRS_DLL";
@@ -45,22 +50,97 @@ pub fn init() {
     let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
 }
 
+/// Returns an export of the DLL named by [`DLL_VARIABLE`], or `None` when the linked-in codecs are tested.
+fn export(name: PCSTR) -> Option<unsafe extern "system" fn() -> isize> {
+    let path = std::env::var_os(DLL_VARIABLE)?;
+    // SAFETY: the library is loaded and never freed; the name is a terminated string.
+    unsafe {
+        let module = LoadLibraryW(&HSTRING::from(path.as_os_str()))
+            .unwrap_or_else(|error| panic!("{DLL_VARIABLE}={path:?} could not be loaded: {error}"));
+        Some(
+            GetProcAddress(module, name)
+                .unwrap_or_else(|| panic!("{path:?} does not export {}", name.display())),
+        )
+    }
+}
+
 /// Returns the `DllGetClassObject` under test.
 fn get_class_object() -> GetClassObject {
     static FUNCTION: OnceLock<GetClassObject> = OnceLock::new();
-    *FUNCTION.get_or_init(|| match std::env::var_os(DLL_VARIABLE) {
+    *FUNCTION.get_or_init(|| match export(s!("DllGetClassObject")) {
         None => WicCodecsRs::DllGetClassObject,
-        Some(path) => {
-            // SAFETY: the library is loaded once and never freed; the export has the signature COM defines.
-            unsafe {
-                let module = LoadLibraryW(&HSTRING::from(path.as_os_str()))
-                    .unwrap_or_else(|error| panic!("{DLL_VARIABLE}={path:?} could not be loaded: {error}"));
-                let function = GetProcAddress(module, s!("DllGetClassObject"))
-                    .unwrap_or_else(|| panic!("{path:?} does not export DllGetClassObject"));
-                std::mem::transmute::<unsafe extern "system" fn() -> isize, GetClassObject>(function)
-            }
-        }
+        // SAFETY: the export has the signature COM defines.
+        Some(function) => unsafe {
+            std::mem::transmute::<unsafe extern "system" fn() -> isize, GetClassObject>(function)
+        },
     })
+}
+
+/// Calls the `DllRegisterServer` under test.
+pub fn register_server() -> HRESULT {
+    match export(s!("DllRegisterServer")) {
+        None => WicCodecsRs::DllRegisterServer(),
+        // SAFETY: the export takes no arguments and returns an `HRESULT`.
+        Some(function) => HRESULT(unsafe { function() } as i32),
+    }
+}
+
+/// Calls the `DllUnregisterServer` under test.
+pub fn unregister_server() -> HRESULT {
+    match export(s!("DllUnregisterServer")) {
+        None => WicCodecsRs::DllUnregisterServer(),
+        // SAFETY: the export takes no arguments and returns an `HRESULT`.
+        Some(function) => HRESULT(unsafe { function() } as i32),
+    }
+}
+
+/// Returns the formats of the build under test.
+pub fn available() -> impl Iterator<Item = &'static Format> {
+    formats::available(cfg!(feature = "heic"))
+}
+
+/// Returns the options that make the slow encoders quick, for the tests that are not about how well a format
+/// compresses.
+#[must_use]
+pub fn quick(id: FormatId) -> Vec<(&'static str, OptionValue)> {
+    match id {
+        FormatId::Avif => vec![("Speed", OptionValue::I32(10))],
+        FormatId::JpegXl => vec![("Effort", OptionValue::I32(1))],
+        _ => Vec::new(),
+    }
+}
+
+/// Returns the memory the process has committed, in bytes.
+#[must_use]
+pub fn committed_memory() -> u64 {
+    let mut counters = PROCESS_MEMORY_COUNTERS::default();
+    // SAFETY: the structure is valid for writes of the size passed.
+    unsafe {
+        GetProcessMemoryInfo(GetCurrentProcess(), &mut counters, size_of::<PROCESS_MEMORY_COUNTERS>() as u32)
+            .unwrap();
+    }
+    counters.PagefileUsage as u64
+}
+
+/// Runs a piece of work and returns what it returned with the most memory the process had committed during
+/// it, beyond what it had committed before: the memory of everything that runs in the process meanwhile, so
+/// a test that measures runs alone.
+pub fn measure_memory<T>(work: impl FnOnce() -> T) -> (T, u64) {
+    let before = committed_memory();
+    let (most, done) = (AtomicU64::new(before), AtomicBool::new(false));
+    let result = std::thread::scope(|scope| {
+        scope.spawn(|| {
+            while !done.load(Ordering::Relaxed) {
+                most.fetch_max(committed_memory(), Ordering::Relaxed);
+                std::thread::sleep(Duration::from_millis(1));
+            }
+        });
+        let result = work();
+        most.fetch_max(committed_memory(), Ordering::Relaxed);
+        done.store(true, Ordering::Relaxed);
+        result
+    });
+    (result, most.load(Ordering::Relaxed) - before)
 }
 
 /// Returns whether the codecs under test are a DLL named by [`DLL_VARIABLE`].
@@ -202,6 +282,188 @@ pub fn read_source(source: &IWICBitmapSource) -> windows_core::Result<Picture> {
         source.CopyPixels(std::ptr::null(), stride as u32, &mut pixels)?;
         Ok(Picture { width, height, format, dpi, pixels })
     }
+}
+
+/// A picture of slanted stripes that exists one row at a time: a source for the tests of large images,
+/// which must not hold the image they are about.
+pub struct Stripes {
+    width: u32,
+    height: u32,
+    /// A row of pixels, twice: every row of the picture is a part of it.
+    rows: Vec<u8>,
+}
+
+impl Stripes {
+    /// Makes the picture of a size, in `Bgr24`.
+    #[must_use]
+    pub fn new(width: u32, height: u32) -> Self {
+        let wave = |x: u32, period: u32| {
+            let place = x % period;
+            let half = period / 2;
+            (if place < half { place } else { period - place } * 255 / half) as u8
+        };
+        let row: Vec<u8> = (0..width).flat_map(|x| [wave(x, 512), wave(x, 256), wave(x, 1024)]).collect();
+        Self { width, height, rows: [row.clone(), row].concat() }
+    }
+
+    /// Returns the pixels of a row from a column on.
+    #[must_use]
+    pub fn row(&self, y: u32, x: u32, width: u32) -> &[u8] {
+        let start = ((y * 3 + x) % self.width) as usize * 3;
+        &self.rows[start..start + width as usize * 3]
+    }
+
+    /// Returns the picture as a source of WIC.
+    #[must_use]
+    pub fn source(width: u32, height: u32) -> IWICBitmapSource {
+        StripeSource(Self::new(width, height)).into()
+    }
+}
+
+#[implement(IWICBitmapSource)]
+struct StripeSource(Stripes);
+
+impl std::ops::Deref for StripeSource {
+    type Target = Stripes;
+
+    fn deref(&self) -> &Stripes {
+        &self.0
+    }
+}
+
+impl IWICBitmapSource_Impl for StripeSource_Impl {
+    fn GetSize(&self, width: *mut u32, height: *mut u32) -> windows_core::Result<()> {
+        // SAFETY: the pointers are the caller's, valid for the writes.
+        unsafe {
+            *width = self.width;
+            *height = self.height;
+        }
+        Ok(())
+    }
+
+    fn GetPixelFormat(&self) -> windows_core::Result<GUID> {
+        Ok(guid(PixelFormat::Bgr24.guid()))
+    }
+
+    fn GetResolution(&self, x: *mut f64, y: *mut f64) -> windows_core::Result<()> {
+        // SAFETY: the pointers are the caller's, valid for the writes.
+        unsafe {
+            *x = 96.0;
+            *y = 96.0;
+        }
+        Ok(())
+    }
+
+    fn CopyPalette(&self, _palette: Ref<IWICPalette>) -> windows_core::Result<()> {
+        Err(E_INVALIDARG.into())
+    }
+
+    fn CopyPixels(
+        &self,
+        area: *const WICRect,
+        stride: u32,
+        size: u32,
+        buffer: *mut u8,
+    ) -> windows_core::Result<()> {
+        // SAFETY: the rectangle is null or the caller's.
+        let area =
+            unsafe { area.as_ref() }.copied().unwrap_or(rect(0, 0, self.width as i32, self.height as i32));
+        if buffer.is_null() {
+            return Err(E_POINTER.into());
+        }
+        let (x, y, width, height) = (area.X as u32, area.Y as u32, area.Width as u32, area.Height as u32);
+        let bytes = width as usize * 3;
+        if height == 0
+            || x + width > self.width
+            || y + height > self.height
+            || (stride as usize) < bytes
+            || (size as usize) < stride as usize * (height as usize - 1) + bytes
+        {
+            return Err(E_INVALIDARG.into());
+        }
+        for line in 0..height {
+            // SAFETY: the buffer holds `height` rows of `stride` bytes, the last at least `bytes` long.
+            let out =
+                unsafe { std::slice::from_raw_parts_mut(buffer.add(line as usize * stride as usize), bytes) };
+            out.copy_from_slice(self.row(y + line, x, width));
+        }
+        Ok(())
+    }
+}
+
+/// Writes a source as the only frame of a file of a format.
+pub fn encode_source(
+    id: FormatId,
+    source: &IWICBitmapSource,
+    options: &[(&str, OptionValue)],
+) -> windows_core::Result<Vec<u8>> {
+    let encoding = Encoding::new(id)?;
+    let frame = encoding.frame(options)?;
+    // SAFETY: plain calls.
+    unsafe {
+        frame.WriteSource(source, std::ptr::null())?;
+        frame.Commit()?;
+    }
+    encoding.finish()
+}
+
+/// Reads a frame of the size of [`Stripes`] from the top down in bands, as an application that shows or
+/// converts a large picture does, and returns how far the worst of the pixels looked at is from the stripes.
+pub fn read_stripes_in_bands(id: FormatId, file: &[u8], stripes: &Stripes) -> windows_core::Result<u32> {
+    const BAND: u32 = 256;
+    let decoder = open(id, file)?;
+    // SAFETY: plain calls; the buffer has the size passed.
+    unsafe {
+        let frame = decoder.GetFrame(0)?;
+        let (mut width, mut height) = (0, 0);
+        frame.GetSize(&mut width, &mut height)?;
+        assert_eq!((width, height), (stripes.width, stripes.height), "{id:?}");
+        let format =
+            PixelFormat::from_guid(wic_codecs_core::Guid(frame.GetPixelFormat()?.to_u128())).unwrap();
+        let (pixel, stride) = (format.row_bytes(1), format.row_bytes(width));
+        let mut rows = vec![0u8; stride * BAND as usize];
+        let mut worst = 0u32;
+        let mut y = 0;
+        while y < height {
+            let count = BAND.min(height - y);
+            let area = rect(0, y as i32, width as i32, count as i32);
+            frame.CopyPixels(&area, stride as u32, &mut rows[..stride * count as usize])?;
+            // One row of each band is looked at, and a pixel in seven of it
+            let wanted = stripes.row(y, 0, width);
+            for (got, wanted) in rows[..stride].chunks_exact(pixel).zip(wanted.chunks_exact(3)).step_by(7) {
+                for channel in 0..3 {
+                    worst = worst.max(u32::from(got[channel].abs_diff(wanted[channel])));
+                }
+            }
+            y += count;
+        }
+        Ok(worst)
+    }
+}
+
+/// Makes a bitmap of Windows that holds a picture.
+#[must_use]
+pub fn bitmap(picture: &Picture) -> IWICBitmap {
+    // SAFETY: a plain call; the pixels are copied.
+    unsafe {
+        factory().CreateBitmapFromMemory(
+            picture.width,
+            picture.height,
+            &guid(picture.format.guid()),
+            picture.stride() as u32,
+            &picture.pixels,
+        )
+    }
+    .unwrap()
+}
+
+/// Converts a bitmap source to a pixel format with the converters of Windows; `None` when Windows has no way
+/// from the one to the other.
+#[must_use]
+pub fn convert(source: &IWICBitmapSource, format: PixelFormat) -> Option<Picture> {
+    // SAFETY: a plain call with a valid format and source.
+    let converted = unsafe { WICConvertBitmapSource(&guid(format.guid()), source) }.ok()?;
+    read_source(&converted).ok()
 }
 
 /// Decodes a frame of a file with the decoder of a format.
