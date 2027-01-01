@@ -10,22 +10,16 @@ use windows_core::HRESULT;
 
 use crate::log;
 
-/// `WINCODEC_ERR_NOTINITIALIZED`: the codec has no stream yet.
-pub(crate) const NOT_INITIALIZED: HRESULT = HRESULT(0x8898_2F0C_u32 as i32);
-/// `WINCODEC_ERR_WRONGSTATE`: the call does not fit the state of the codec.
-pub(crate) const WRONG_STATE: HRESULT = HRESULT(0x8898_2F04_u32 as i32);
-/// `WINCODEC_ERR_UNSUPPORTEDOPERATION`.
-pub(crate) const UNSUPPORTED_OPERATION: HRESULT = HRESULT(0x8898_2F81_u32 as i32);
-/// `WINCODEC_ERR_CODECNOTHUMBNAIL`.
-pub(crate) const NO_THUMBNAIL: HRESULT = HRESULT(0x8898_2F44_u32 as i32);
-/// `WINCODEC_ERR_PALETTEUNAVAILABLE`.
-pub(crate) const PALETTE_UNAVAILABLE: HRESULT = HRESULT(0x8898_2F45_u32 as i32);
-/// `WINCODEC_ERR_INSUFFICIENTBUFFER`.
-pub(crate) const INSUFFICIENT_BUFFER: HRESULT = HRESULT(0x8898_2F8C_u32 as i32);
-/// `WINCODEC_ERR_PROPERTYNOTSUPPORTED`.
-pub(crate) const PROPERTY_NOT_SUPPORTED: HRESULT = HRESULT(0x8898_2F41_u32 as i32);
-/// `WINCODEC_ERR_PROPERTYUNEXPECTEDTYPE`.
-pub(crate) const PROPERTY_UNEXPECTED_TYPE: HRESULT = HRESULT(0x8898_2F8E_u32 as i32);
+// The codes of WIC, under the names the codecs use for them: the codec has no stream yet, the call does not
+// fit the state of the codec, and so on.
+pub(crate) use windows::Win32::Foundation::{
+    WINCODEC_ERR_CODECNOTHUMBNAIL as NO_THUMBNAIL, WINCODEC_ERR_INSUFFICIENTBUFFER as INSUFFICIENT_BUFFER,
+    WINCODEC_ERR_NOTINITIALIZED as NOT_INITIALIZED, WINCODEC_ERR_PALETTEUNAVAILABLE as PALETTE_UNAVAILABLE,
+    WINCODEC_ERR_PROPERTYNOTFOUND as PROPERTY_NOT_FOUND,
+    WINCODEC_ERR_PROPERTYNOTSUPPORTED as PROPERTY_NOT_SUPPORTED,
+    WINCODEC_ERR_PROPERTYUNEXPECTEDTYPE as PROPERTY_UNEXPECTED_TYPE,
+    WINCODEC_ERR_UNSUPPORTEDOPERATION as UNSUPPORTED_OPERATION, WINCODEC_ERR_WRONGSTATE as WRONG_STATE,
+};
 
 /// What a COM method of the codecs fails with.
 #[derive(Debug)]
@@ -117,4 +111,36 @@ pub(crate) fn lock<T>(mutex: &Mutex<T>) -> ComResult<MutexGuard<'_, T>> {
 pub(crate) unsafe fn out<'a, T>(pointer: *mut T) -> ComResult<&'a mut T> {
     // SAFETY: the caller guarantees that a non-null pointer is valid for writes.
     unsafe { pointer.as_mut() }.ok_or(Failure::Com(E_POINTER))
+}
+
+#[cfg(test)]
+mod tests {
+    use windows::Win32::Foundation as wic;
+    use windows::Win32::Foundation::{E_FAIL, E_INVALIDARG, E_OUTOFMEMORY};
+
+    use super::*;
+
+    /// The core crate knows nothing of Windows and spells the codes out: here they meet the ones Windows
+    /// defines.
+    #[test]
+    fn the_codes_of_the_core_are_the_codes_of_windows() {
+        for (core, windows) in [
+            (Error::E_INVALIDARG, E_INVALIDARG),
+            (Error::E_OUTOFMEMORY, E_OUTOFMEMORY),
+            (Error::E_FAIL, E_FAIL),
+            (Error::E_UNEXPECTED, E_UNEXPECTED),
+            (Error::WINCODEC_ERR_WRONGSTATE, wic::WINCODEC_ERR_WRONGSTATE),
+            (Error::WINCODEC_ERR_UNKNOWNIMAGEFORMAT, wic::WINCODEC_ERR_UNKNOWNIMAGEFORMAT),
+            (Error::WINCODEC_ERR_FRAMEMISSING, wic::WINCODEC_ERR_FRAMEMISSING),
+            (Error::WINCODEC_ERR_BADIMAGE, wic::WINCODEC_ERR_BADIMAGE),
+            (Error::WINCODEC_ERR_STREAMWRITE, wic::WINCODEC_ERR_STREAMWRITE),
+            (Error::WINCODEC_ERR_STREAMREAD, wic::WINCODEC_ERR_STREAMREAD),
+            (Error::WINCODEC_ERR_UNSUPPORTEDPIXELFORMAT, wic::WINCODEC_ERR_UNSUPPORTEDPIXELFORMAT),
+            (Error::WINCODEC_ERR_UNSUPPORTEDOPERATION, wic::WINCODEC_ERR_UNSUPPORTEDOPERATION),
+            (Error::WINCODEC_ERR_IMAGESIZEOUTOFRANGE, wic::WINCODEC_ERR_IMAGESIZEOUTOFRANGE),
+            (Error::WINCODEC_ERR_PROPERTYUNEXPECTEDTYPE, wic::WINCODEC_ERR_PROPERTYUNEXPECTEDTYPE),
+        ] {
+            assert_eq!(HRESULT(core), windows, "{core:#010X}");
+        }
+    }
 }

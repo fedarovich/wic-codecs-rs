@@ -196,7 +196,24 @@ impl AvifDecoder {
             avifDecoderParse(raw)
         };
         if code != AVIF_RESULT_OK {
-            return Err(decoder.failure(code));
+            let failure = decoder.failure(code);
+            // The library calls a picture beyond the limit a file it cannot parse. Parsing once more without
+            // the limit, which decodes nothing, tells the one from the other.
+            if pixels < u64::from(AVIF_DEFAULT_IMAGE_SIZE_LIMIT) && !matches!(failure, Error::StreamRead(_)) {
+                // SAFETY: the decoder is valid, and parsing starts it over.
+                let (again, width, height) = unsafe {
+                    (*raw).imageSizeLimit = AVIF_DEFAULT_IMAGE_SIZE_LIMIT;
+                    let again = avifDecoderParse(raw);
+                    let image = (*raw).image;
+                    if image.is_null() { (again, 0, 0) } else { (again, (*image).width, (*image).height) }
+                };
+                if again == AVIF_RESULT_OK {
+                    return Err(Error::TooLarge(format!(
+                        "an AVIF image of {width}x{height} takes more than the memory limit"
+                    )));
+                }
+            }
+            return Err(failure);
         }
         // SAFETY: after parsing, the decoder describes the file and its image describes the frames.
         let (image, count, repetitions, alpha) =

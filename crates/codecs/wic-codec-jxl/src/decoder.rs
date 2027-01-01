@@ -445,6 +445,13 @@ impl Decoder for JpegXlDecoder {
         if stride < row || out.len() < stride * (rect.height as usize - 1) + row {
             return Err(Error::invalid_argument("the buffer is smaller than the rectangle"));
         }
+        // The library decodes a frame whole, whatever part of it is asked for
+        let whole = (format.row_bytes(width) as u64).saturating_mul(u64::from(height));
+        if whole > Settings::get().memory_limit {
+            return Err(Error::TooLarge(format!(
+                "a JPEG XL frame of {width}x{height} takes more than the memory limit"
+            )));
+        }
         if self.next.is_none_or(|next| next > index) {
             self.next = None;
             self.session.start(JXL_DEC_FRAME | JXL_DEC_FULL_IMAGE)?;
