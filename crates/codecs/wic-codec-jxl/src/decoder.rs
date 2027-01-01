@@ -15,6 +15,11 @@ use crate::common::{Runner, layout};
 /// The size the input buffer starts with.
 const INPUT_CHUNK: usize = 256 * 1024;
 
+/// The most of a file the library is given at a time while it decodes pixels on several threads. It decodes
+/// the groups of a frame in parallel, but only those of the piece it has: of a large lossless file a piece
+/// of the first size holds four or five, and most threads have nothing to do.
+const PIXEL_CHUNK: usize = 8 * 1024 * 1024;
+
 /// Every format the decoder produces, in the order of preference after the one closest to the file.
 const FORMATS: [PixelFormat; 14] = [
     PixelFormat::Bgra32,
@@ -49,6 +54,8 @@ struct Session {
     /// The number of bytes of the buffer handed to the library; 0 when it holds none of them.
     given: usize,
     end: bool,
+    /// The size the buffer grows to before more of the file is read into it.
+    chunk: usize,
 }
 
 impl Drop for Session {
@@ -65,7 +72,15 @@ impl Session {
         if decoder.is_null() {
             return Err(Error::OutOfMemory("libjxl cannot create a decoder".into()));
         }
-        Ok(Self { decoder, runner: None, source, buffer: Vec::new(), given: 0, end: false })
+        Ok(Self {
+            decoder,
+            runner: None,
+            source,
+            buffer: Vec::new(),
+            given: 0,
+            end: false,
+            chunk: INPUT_CHUNK,
+        })
     }
 
     /// Starts over from the beginning of the file, with the events to be told about. `pixels` is the number
@@ -88,6 +103,12 @@ impl Session {
             }
         }
         (self.given, self.end) = (0, false);
+        self.chunk = INPUT_CHUNK;
+        if pixels > 0 && self.runner.is_some() {
+            // No more than the file holds: a small file does not get a large buffer
+            let length = self.source.seek(SeekFrom::End(0)).map_err(Error::from_read)?;
+            self.chunk = usize::try_from(length).unwrap_or(usize::MAX).clamp(INPUT_CHUNK, PIXEL_CHUNK);
+        }
         self.source.seek(SeekFrom::Start(0)).map_err(Error::from_read)?;
         Ok(())
     }
@@ -101,9 +122,10 @@ impl Session {
         let kept = if self.given > 0 { unsafe { JxlDecoderReleaseInput(self.decoder) } } else { 0 };
         let kept = kept.min(self.given);
         self.buffer.copy_within(self.given - kept..self.given, 0);
-        if self.buffer.len() < INPUT_CHUNK || kept == self.buffer.len() {
-            // The library took nothing: it needs more at once than the buffer holds
-            let size = (self.buffer.len() * 2).max(INPUT_CHUNK);
+        if self.buffer.len() < self.chunk || kept == self.buffer.len() {
+            // When the library took nothing, it needs more at once than the buffer holds
+            let size =
+                if kept == self.buffer.len() { (self.buffer.len() * 2).max(self.chunk) } else { self.chunk };
             self.buffer.try_reserve_exact(size - self.buffer.len())?;
             self.buffer.resize(size, 0);
         }
