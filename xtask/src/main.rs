@@ -6,7 +6,10 @@ mod bench;
 mod bindgen;
 mod build;
 mod deps;
+mod dist;
+mod notices;
 mod util;
+mod wxs;
 
 use std::process::ExitCode;
 
@@ -30,6 +33,12 @@ enum Task {
     Build(build::BuildArgs),
     /// Builds the ARM64X forwarder of Windows on ARM into `artifacts/<flavor>/bin/arm64x`.
     Forwarder(build::ForwarderArgs),
+    /// Writes the WiX source that registers the codecs, from the format table.
+    Wxs(wxs::WxsArgs),
+    /// Writes the licences of the libraries that are linked into the codec DLL.
+    Notices(notices::NoticesArgs),
+    /// Builds the installers: the DLLs they hold, the generated sources, and the MSI files.
+    Dist(dist::DistArgs),
     /// Gets the release of WicCodecsSharp the benchmarks compare with into `target/wic-codecs-sharp`.
     BenchFetch(bench::FetchArgs),
     /// Makes the result tables of the README from the last run of the benchmarks.
@@ -49,7 +58,6 @@ pub(crate) enum Arch {
 
 impl Arch {
     /// Every architecture, in the order they are built.
-    #[allow(dead_code, reason = "used by the tasks that follow")]
     pub(crate) const ALL: [Arch; 3] = [Arch::X86, Arch::X64, Arch::Arm64];
 
     /// The name used in file names, vcpkg triplets and installer platforms.
@@ -92,6 +100,9 @@ fn main() -> ExitCode {
         Task::Bindgen(args) => bindgen::run(&args),
         Task::Build(args) => build::run(&args),
         Task::Forwarder(args) => build::run_forwarder(&args),
+        Task::Wxs(args) => wxs::run(&args),
+        Task::Notices(args) => notices::run(&args),
+        Task::Dist(args) => dist::run(&args),
         Task::BenchFetch(args) => bench::fetch(&args),
         Task::BenchReport(args) => bench::report(&args),
     };

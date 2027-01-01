@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+
+  <?if $(NoHeic) = true ?>
+  <?define ProductName = "WIC Codecs RS (without HEIC)" ?>
+  <?else?>
+  <?define ProductName = "WIC Codecs RS" ?>
+  <?endif?>
+
+  <!--
+    One upgrade code for every package: a newer version replaces an older one, and the flavor with HEIC and the flavor
+    without replace each other. An installation for one user and an installation for all users do not see each other.
+    The code is UPGRADE_CODE of the format table (crates/wic-codecs-core/src/formats); a test of the xtask compares.
+  -->
+  <Package Name="$(ProductName)"
+           Manufacturer="WIC Codecs RS"
+           Version="$(ProductVersion)"
+           UpgradeCode="5752EE00-C462-495D-95EB-C7EB4D4158AB"
+           Scope="perUserOrMachine"
+           InstallerVersion="500"
+           Compressed="yes">
+
+    <SummaryInformation Description="Windows Imaging Component codecs for $(sys.BUILDARCH)" />
+    <MajorUpgrade DowngradeErrorMessage="A newer version of [ProductName] is already installed." AllowSameVersionUpgrades="yes" />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/fedarovich/wic-codecs-rs" />
+    <Property Id="ARPCOMMENTS" Value="Windows Imaging Component codecs" />
+
+    <!--
+      A package only registers the codecs for the programs it has DLLs for. On 64-bit Windows the x86 package would
+      leave 64-bit programs, Explorer among them, without codecs; on Windows on ARM the x64 package would hand ARM64
+      programs a DLL they cannot load. The package of the system holds the DLLs of every kind of program on it.
+    -->
+    <?if $(sys.BUILDARCH) = x86 ?>
+    <Launch Condition="Installed OR NOT VersionNT64"
+            Message="This is the installer for 32-bit Windows. On 64-bit Windows use the x64 or the arm64 installer: it holds the codecs for 32-bit programs as well." />
+    <?endif?>
+    <?if $(sys.BUILDARCH) = x64 ?>
+    <Property Id="NATIVEPROCESSOR">
+      <RegistrySearch Id="NativeProcessor" Root="HKLM" Key="SYSTEM\CurrentControlSet\Control\Session Manager\Environment" Name="PROCESSOR_ARCHITECTURE" Type="raw" />
+    </Property>
+    <Launch Condition="Installed OR NOT (NATIVEPROCESSOR = &quot;ARM64&quot;)"
+            Message="This is the installer for x64 processors. On Windows on ARM use the arm64 installer: it holds the codecs for x64 programs as well." />
+    <?endif?>
+
+    <!--
+      The user interface asks for the scope (this user or all users) and shows the formats as a feature tree.
+
+      Without user interface the package installs for the current user, and for all users with ALLUSERS=1; ADDLOCAL
+      selects the formats. WixUI_Advanced would send a per-user installation started by an administrator to the
+      Program Files folder, which such an installation may not write to: the first action below gives it the folder
+      of the user. The second only preselects "all users" in the scope dialog when ALLUSERS=1 was passed.
+    -->
+    <Property Id="ApplicationFolderName" Value="WIC Codecs RS" />
+    <Property Id="WixAppFolder" Value="WixPerUserFolder" />
+    <SetProperty Id="APPLICATIONFOLDER" Value="[WixPerUserFolder]" After="WixSetDefaultPerMachineFolder" Sequence="both"
+                 Condition="ACTION=&quot;INSTALL&quot; AND APPLICATIONFOLDER=&quot;&quot; AND ALLUSERS=2 AND MSIINSTALLPERUSER=1" />
+    <SetProperty Id="WixAppFolder" Value="WixPerMachineFolder" Before="WixSetDefaultPerUserFolder" Sequence="first"
+                 Condition="ALLUSERS = 1 AND NOT Installed" />
+    <WixVariable Id="WixUILicenseRtf" Value="License.rtf" />
+    <ui:WixUI Id="WixUI_Advanced" />
+
+    <!--
+      The settings of the codecs (see "Settings" in the README) can be given on the command line of msiexec:
+      THREADS=4 MEMORYLIMITMB=2048. A property that is not given leaves its setting alone.
+    -->
+    <Property Id="THREADS" Secure="yes" />
+    <Property Id="MEMORYLIMITMB" Secure="yes" />
+
+    <StandardDirectory Id="ProgramFiles6432Folder">
+      <Directory Id="APPLICATIONFOLDER" Name="WIC Codecs RS">
+        <?if $(sys.BUILDARCH) != x86 ?>
+        <Directory Id="X86FOLDER" Name="x86" />
+        <?endif?>
+      </Directory>
+    </StandardDirectory>
+
+    <Feature Id="Codecs"
+             Title="$(ProductName)"
+             Description="The codec library. Select the formats to register below; a format that is not selected is not visible to applications."
+             Level="1"
+             AllowAbsent="no"
+             AllowAdvertise="no"
+             Display="expand"
+             ConfigurableDirectory="APPLICATIONFOLDER">
+      <ComponentGroupRef Id="CodecFiles" />
+      <ComponentGroupRef Id="Settings" />
+      <FeatureGroupRef Id="FormatFeatures" />
+    </Feature>
+  </Package>
+
+  <!--
+    The registration generated by cargo xtask wxs expects WicCodecsRs.dll for 64-bit applications in APPLICATIONFOLDER
+    and for 32-bit applications in X86FOLDER (in APPLICATIONFOLDER in the x86 package).
+  -->
+  <Fragment>
+    <ComponentGroup Id="CodecFiles" Directory="APPLICATIONFOLDER">
+      <?if $(sys.BUILDARCH) = x86 ?>
+      <Component>
+        <File Id="CodecX86" Source="$(CodecBinRoot)\x86\WicCodecsRs.dll" />
+      </Component>
+      <?else?>
+      <?if $(sys.BUILDARCH) = arm64 ?>
+      <!--
+        ARM64 applications and emulated x64 applications read the same registration. The registered DLL is an ARM64X
+        forwarder without code that hands every process the DLL of its own architecture.
+      -->
+      <Component>
+        <File Id="CodecNative" Source="$(CodecBinRoot)\arm64x\WicCodecsRs.dll" />
+      </Component>
+      <Component>
+        <File Id="CodecArm64" Name="WicCodecsRs_arm64.dll" Source="$(CodecBinRoot)\arm64\WicCodecsRs.dll" />
+      </Component>
+      <Component>
+        <File Id="CodecX64" Name="WicCodecsRs_x64.dll" Source="$(CodecBinRoot)\x64\WicCodecsRs.dll" />
+      </Component>
+      <?else?>
+      <Component>
+        <File Id="CodecNative" Source="$(CodecBinRoot)\x64\WicCodecsRs.dll" />
+      </Component>
+      <?endif?>
+      <Component Directory="X86FOLDER">
+        <File Id="CodecX86" Source="$(CodecBinRoot)\x86\WicCodecsRs.dll" />
+      </Component>
+      <?endif?>
+      <Component>
+        <File Id="License" Name="LICENSE.txt" Source="$(LicenseFile)" />
+      </Component>
+      <Component>
+        <File Id="Notices" Name="THIRD-PARTY-NOTICES.txt" Source="$(NoticesFile)" />
+      </Component>
+    </ComponentGroup>
+  </Fragment>
+
+  <!--
+    The codecs read their settings from Software\WicCodecsRs, 32-bit programs from the same key as 64-bit programs.
+  -->
+  <Fragment>
+    <ComponentGroup Id="Settings" Directory="APPLICATIONFOLDER">
+      <Component Id="SettingThreads" Guid="6C5B0A3E-3D2B-4B43-9C0F-1F4B7C4D7A01" Condition="THREADS">
+        <RegistryValue Root="HKMU" Key="Software\WicCodecsRs" Name="Threads" Type="integer" Value="[THREADS]" KeyPath="yes" />
+      </Component>
+      <Component Id="SettingMemoryLimit" Guid="6C5B0A3E-3D2B-4B43-9C0F-1F4B7C4D7A02" Condition="MEMORYLIMITMB">
+        <RegistryValue Root="HKMU" Key="Software\WicCodecsRs" Name="MemoryLimitMB" Type="integer" Value="[MEMORYLIMITMB]" KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+  </Fragment>
+
+</Wix>
