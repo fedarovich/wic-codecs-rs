@@ -9,6 +9,7 @@ mod deps;
 mod dist;
 mod notices;
 mod readme;
+mod test;
 mod util;
 mod wxs;
 
@@ -42,6 +43,10 @@ enum Task {
     Dist(dist::DistArgs),
     /// Writes the tables of the README that come from the format table; `--check` only compares.
     Readme(readme::ReadmeArgs),
+    /// Runs the tests of an architecture and flavor, and with `--dll` the integration tests against the built DLL.
+    Test(test::TestArgs),
+    /// Builds the test programs and copies them to `artifacts/<flavor>/tests/<arch>`, to run on another machine.
+    TestBundle(test::TestArgs),
     /// Gets the release of WicCodecsSharp the benchmarks compare with into `target/wic-codecs-sharp`.
     BenchFetch(bench::FetchArgs),
     /// Makes the result tables of the README from the last run of the benchmarks.
@@ -107,6 +112,8 @@ fn main() -> ExitCode {
         Task::Notices(args) => notices::run(&args),
         Task::Dist(args) => dist::run(&args),
         Task::Readme(args) => readme::run(&args),
+        Task::Test(args) => test::run(&args),
+        Task::TestBundle(args) => test::bundle(&args),
         Task::BenchFetch(args) => bench::fetch(&args),
         Task::BenchReport(args) => bench::report(&args),
     };
