@@ -1,0 +1,74 @@
+name: Benchmarks
+
+# Runs the benchmarks on an x64 runner against the codecs of Windows and the latest release of WicCodecsSharp, and
+# publishes the tables cargo xtask bench-report makes. A shared runner is a noisy place to measure: the numbers of the
+# README come from a quiet machine.
+
+on:
+  workflow_dispatch:
+    inputs:
+      sizes:
+        description: The sides of the square pictures, in pixels
+        default: '256,1024,4096'
+      formats:
+        description: The keys of the formats, such as Jpeg,Avif; empty for all
+        default: ''
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  bench:
+    name: Benchmarks
+    runs-on: windows-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install the Rust toolchain of rust-toolchain.toml
+        run: rustup toolchain install
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: bench
+
+      - name: Cache the native libraries
+        uses: actions/cache@v4
+        with:
+          path: .vcpkg-cache
+          key: vcpkg-x64-heic-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'triplets/**') }}
+          restore-keys: vcpkg-x64-heic-
+
+      - name: Prepare vcpkg
+        shell: pwsh
+        run: ./tools/prepare-vcpkg.ps1
+
+      - name: Build the native libraries
+        run: cargo xtask deps --arch x64
+
+      - name: Get the release of WicCodecsSharp
+        run: cargo xtask bench-fetch
+
+      - name: Run the benchmarks
+        env:
+          WICCODECSRS_BENCH_SIZES: ${{ inputs.sizes }}
+          WICCODECSRS_BENCH_FORMATS: ${{ inputs.formats }}
+        run: cargo bench -p wic-codecs-bench
+
+      - name: Make the report
+        shell: pwsh
+        run: |
+          cargo xtask bench-report
+          Get-Content target/wic-codecs-bench/report.md | Add-Content $env:GITHUB_STEP_SUMMARY
+
+      - name: Upload the report
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmarks
+          path: |
+            target/wic-codecs-bench/report.md
+            target/wic-codecs-bench/records.json
+          if-no-files-found: error

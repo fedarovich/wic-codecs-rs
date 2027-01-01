@@ -35,3 +35,6 @@ artifacts/
 # WiX and MSBuild output
 installer/bin/
 installer/obj/
+
+# Archives of the native libraries vcpkg built, on the runners of the CI
+.vcpkg-cache/

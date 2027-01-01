@@ -30,7 +30,7 @@ use windows::Win32::System::Com::{
     CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, CoTaskMemFree,
     IClassFactory, IStream, STATFLAG_NONAME, STATSTG, STREAM_SEEK_SET,
 };
-use windows::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
+use windows::Win32::System::LibraryLoader::{GetProcAddress, LOAD_WITH_ALTERED_SEARCH_PATH, LoadLibraryExW};
 use windows::Win32::System::ProcessStatus::{GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS};
 use windows::Win32::System::Threading::GetCurrentProcess;
 use windows::Win32::System::Variant::{
@@ -53,9 +53,12 @@ pub fn init() {
 /// Returns an export of the DLL named by [`DLL_VARIABLE`], or `None` when the linked-in codecs are tested.
 fn export(name: PCSTR) -> Option<unsafe extern "system" fn() -> isize> {
     let path = std::env::var_os(DLL_VARIABLE)?;
+    // The way COM loads a server: what the DLL needs is looked for next to it. That is where the ARM64X
+    // forwarder of Windows on ARM has the DLLs it forwards to. The search needs the full path.
+    let path = std::path::absolute(&path).unwrap_or_else(|_| path.clone().into());
     // SAFETY: the library is loaded and never freed; the name is a terminated string.
     unsafe {
-        let module = LoadLibraryW(&HSTRING::from(path.as_os_str()))
+        let module = LoadLibraryExW(&HSTRING::from(path.as_os_str()), None, LOAD_WITH_ALTERED_SEARCH_PATH)
             .unwrap_or_else(|error| panic!("{DLL_VARIABLE}={path:?} could not be loaded: {error}"));
         Some(
             GetProcAddress(module, name)
@@ -128,6 +131,13 @@ pub fn committed_memory() -> u64 {
 pub fn measure_memory<T>(work: impl FnOnce() -> T) -> (T, u64) {
     let before = committed_memory();
     let (most, done) = (AtomicU64::new(before), AtomicBool::new(false));
+    /// Stops the thread that watches, also when the work panics: the scope waits for that thread.
+    struct Stop<'a>(&'a AtomicBool);
+    impl Drop for Stop<'_> {
+        fn drop(&mut self) {
+            self.0.store(true, Ordering::Relaxed);
+        }
+    }
     let result = std::thread::scope(|scope| {
         scope.spawn(|| {
             while !done.load(Ordering::Relaxed) {
@@ -135,9 +145,9 @@ pub fn measure_memory<T>(work: impl FnOnce() -> T) -> (T, u64) {
                 std::thread::sleep(Duration::from_millis(1));
             }
         });
+        let _stop = Stop(&done);
         let result = work();
         most.fetch_max(committed_memory(), Ordering::Relaxed);
-        done.store(true, Ordering::Relaxed);
         result
     });
     (result, most.load(Ordering::Relaxed) - before)

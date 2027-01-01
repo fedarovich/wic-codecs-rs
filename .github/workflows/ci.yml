@@ -1,0 +1,271 @@
+name: CI
+
+# Builds and tests the codecs for x86, x64 and arm64, with and without HEIC, and builds the six installers.
+# The release workflow calls this one with the version of its tag.
+
+on:
+  push:
+    branches: [main, 'feature/**']
+  pull_request:
+  workflow_call:
+    inputs:
+      version:
+        description: The version the installers must have, with or without a leading "v". Empty to take the version of the workspace.
+        type: string
+        default: ''
+      installers:
+        description: Fail when the installers cannot be built because the WiX licence is not accepted.
+        type: boolean
+        default: false
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  # Builds the native libraries with vcpkg and the codec DLL of one architecture, on an x64 runner: the x86 and arm64
+  # builds are cross-compiled. The x64 and x86 tests run here; the arm64 tests are built here and run in "test-arm64".
+  build:
+    name: Build ${{ matrix.arch }} ${{ matrix.flavor }}
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x64, x86, arm64]
+        flavor: [heic, noheic]
+    env:
+      FLAVOR_OPTION: ${{ matrix.flavor == 'noheic' && '--no-heic' || '' }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install the Rust toolchain of rust-toolchain.toml
+        run: rustup toolchain install
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.arch }}-${{ matrix.flavor }}
+
+      # vcpkg keeps every library it built as an archive in this directory and takes it from there the next time
+      - name: Cache the native libraries
+        uses: actions/cache@v4
+        with:
+          path: .vcpkg-cache
+          key: vcpkg-${{ matrix.arch }}-${{ matrix.flavor }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'triplets/**') }}
+          restore-keys: vcpkg-${{ matrix.arch }}-${{ matrix.flavor }}-
+
+      - name: Prepare vcpkg
+        shell: pwsh
+        run: ./tools/prepare-vcpkg.ps1
+
+      - name: Build the native libraries
+        run: cargo xtask deps --arch ${{ matrix.arch }} ${{ env.FLAVOR_OPTION }}
+
+      - name: Check the formatting
+        if: matrix.arch == 'x64' && matrix.flavor == 'heic'
+        run: cargo fmt --all --check
+
+      - name: Lint
+        if: matrix.arch == 'x64' && matrix.flavor == 'heic'
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      - name: Lint without HEIC
+        if: matrix.arch == 'x64' && matrix.flavor == 'noheic'
+        run: cargo clippy --workspace --exclude wic-codec-heif --exclude wcr-heif-sys --no-default-features --all-targets --locked -- -D warnings
+
+      - name: Check that the README matches the format table
+        if: matrix.arch == 'x64' && matrix.flavor == 'heic'
+        run: cargo xtask readme --check
+
+      - name: Test
+        if: matrix.arch != 'arm64'
+        run: cargo xtask test --arch ${{ matrix.arch }} ${{ env.FLAVOR_OPTION }}
+
+      # The release build, and a check that the flavor without HEIC holds nothing of libheif, libde265 and Kvazaar
+      - name: Build the codec DLL
+        run: cargo xtask build --arch ${{ matrix.arch }} ${{ env.FLAVOR_OPTION }}
+
+      - name: Test the codec DLL
+        if: matrix.arch != 'arm64'
+        run: cargo xtask test --arch ${{ matrix.arch }} ${{ env.FLAVOR_OPTION }} --dll
+
+      - name: Build the ARM64X forwarder
+        if: matrix.arch == 'arm64'
+        run: cargo xtask forwarder ${{ env.FLAVOR_OPTION }}
+
+      - name: Collect the test programs
+        run: cargo xtask test-bundle --arch ${{ matrix.arch }} ${{ env.FLAVOR_OPTION }}
+
+      - name: Collect the licences of the libraries
+        if: matrix.arch == 'x64'
+        run: cargo xtask notices --arch x64 ${{ env.FLAVOR_OPTION }}
+
+      - name: Upload the codec DLL
+        uses: actions/upload-artifact@v4
+        with:
+          name: bin-${{ matrix.flavor }}-${{ matrix.arch }}
+          path: artifacts/${{ matrix.flavor }}/bin
+          if-no-files-found: error
+
+      - name: Upload the symbols
+        uses: actions/upload-artifact@v4
+        with:
+          name: symbols-${{ matrix.flavor }}-${{ matrix.arch }}
+          path: artifacts/${{ matrix.flavor }}/symbols
+          retention-days: 14
+
+      - name: Upload the test programs
+        uses: actions/upload-artifact@v4
+        with:
+          name: tests-${{ matrix.flavor }}-${{ matrix.arch }}
+          path: artifacts/${{ matrix.flavor }}/tests/${{ matrix.arch }}
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload the licences of the libraries
+        if: matrix.arch == 'x64'
+        uses: actions/upload-artifact@v4
+        with:
+          name: notices-${{ matrix.flavor }}
+          path: artifacts/${{ matrix.flavor }}/generated/THIRD-PARTY-NOTICES.txt
+          if-no-files-found: error
+
+  # Runs the arm64 tests on an ARM64 runner, and tests the ARM64X forwarder the arm64 installer registers: from an
+  # ARM64 process it must hand out the arm64 DLL, from an emulated x64 process the x64 DLL.
+  test-arm64:
+    name: Test arm64 ${{ matrix.flavor }}
+    needs: build
+    runs-on: windows-11-arm
+    strategy:
+      fail-fast: false
+      matrix:
+        flavor: [heic, noheic]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: tools
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: bin-${{ matrix.flavor }}-*
+          path: bin
+          merge-multiple: true
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: tests-${{ matrix.flavor }}-arm64
+          path: tests/arm64
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: tests-${{ matrix.flavor }}-x64
+          path: tests/x64
+
+      - name: Lay out the forwarder as the installer does
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory forwarder | Out-Null
+          Copy-Item bin/arm64x/WicCodecsRs.dll forwarder/WicCodecsRs.dll
+          Copy-Item bin/arm64/WicCodecsRs.dll forwarder/WicCodecsRs_arm64.dll
+          Copy-Item bin/x64/WicCodecsRs.dll forwarder/WicCodecsRs_x64.dll
+
+      - name: Test
+        shell: pwsh
+        run: ./tools/run-tests.ps1 -Directory tests/arm64
+
+      - name: Test the codec DLL
+        shell: pwsh
+        run: ./tools/run-tests.ps1 -Directory tests/arm64 -Dll bin/arm64/WicCodecsRs.dll
+
+      - name: Test the forwarder from an ARM64 process
+        shell: pwsh
+        run: ./tools/run-tests.ps1 -Directory tests/arm64 -Dll forwarder/WicCodecsRs.dll
+
+      - name: Test the forwarder from an emulated x64 process
+        shell: pwsh
+        run: ./tools/run-tests.ps1 -Directory tests/x64 -Dll forwarder/WicCodecsRs.dll
+
+  # Builds the installers of a flavor from the DLLs of the "build" job, installs the x64 one on the runner and checks
+  # what it registered. WiX Toolset 7 only builds once its licence, the Open Source Maintenance Fee EULA
+  # (https://docs.firegiant.com/wix/osmf/), is accepted. Nobody accepts it for the owner of the repository: set the
+  # repository variable WIX_ACCEPT_EULA to "wix7" to state that you do. Without it this job only generates the sources.
+  installer:
+    name: Installers ${{ matrix.flavor }}
+    needs: build
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        flavor: [heic, noheic]
+    env:
+      FLAVOR_OPTION: ${{ matrix.flavor == 'noheic' && '--no-heic' || '' }}
+      BUILD_INSTALLERS: ${{ vars.WIX_ACCEPT_EULA == 'wix7' }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install the Rust toolchain of rust-toolchain.toml
+        run: rustup toolchain install
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: installer
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: bin-${{ matrix.flavor }}-*
+          path: artifacts/${{ matrix.flavor }}/bin
+          merge-multiple: true
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: notices-${{ matrix.flavor }}
+          path: artifacts/${{ matrix.flavor }}/generated
+
+      - name: Check the WiX licence
+        if: inputs.installers && env.BUILD_INSTALLERS != 'true'
+        shell: pwsh
+        run: |
+          Write-Host '::error::Set the repository variable WIX_ACCEPT_EULA to wix7 to accept the WiX Toolset 7 licence (https://docs.firegiant.com/wix/osmf/).'
+          exit 1
+
+      - name: Generate the sources of the installers
+        if: env.BUILD_INSTALLERS != 'true'
+        shell: pwsh
+        run: |
+          cargo xtask dist --arch x86,x64,arm64 --no-build --no-installer $env:FLAVOR_OPTION.Split(' ', [StringSplitOptions]::RemoveEmptyEntries)
+          Write-Host '::notice::The installers were not built: the repository variable WIX_ACCEPT_EULA is not set to wix7.'
+
+      - name: Build the installers
+        if: env.BUILD_INSTALLERS == 'true'
+        shell: pwsh
+        run: |
+          $options = @('--arch', 'x86,x64,arm64', '--no-build', '--accept-wix-eula')
+          if ('${{ matrix.flavor }}' -eq 'noheic') { $options += '--no-heic' }
+          if ('${{ inputs.version }}') { $options += @('--version', '${{ inputs.version }}') }
+          cargo xtask dist @options
+
+      - uses: actions/download-artifact@v4
+        if: env.BUILD_INSTALLERS == 'true'
+        with:
+          pattern: tests-${{ matrix.flavor }}-x*
+          path: tests
+
+      # Installs for the current user, then for all users, and removes both: 64-bit and 32-bit programs must find
+      # the formats an installation selects by itself, and nothing once the product is gone
+      - name: Install, check the registration, uninstall
+        if: env.BUILD_INSTALLERS == 'true'
+        shell: pwsh
+        run: ./tools/test-installer.ps1 -Installer (Get-Item artifacts/${{ matrix.flavor }}/msi/*-x64.msi).FullName -Tests tests/tests-${{ matrix.flavor }}-x64, tests/tests-${{ matrix.flavor }}-x86 -AllUsers
+
+      - name: Upload the installers
+        if: env.BUILD_INSTALLERS == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: installer-${{ matrix.flavor }}
+          path: artifacts/${{ matrix.flavor }}/msi/*.msi
+          if-no-files-found: error

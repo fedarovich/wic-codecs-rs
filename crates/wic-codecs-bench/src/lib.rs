@@ -27,7 +27,7 @@ use windows::Win32::Graphics::Imaging::{
 };
 use windows::Win32::System::Com::StructuredStorage::IPropertyBag2;
 use windows::Win32::System::Com::{IClassFactory, IStream, STREAM_SEEK_SET};
-use windows::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
+use windows::Win32::System::LibraryLoader::{GetProcAddress, LOAD_WITH_ALTERED_SEARCH_PATH, LoadLibraryExW};
 use windows::Win32::UI::Shell::SHCreateMemStream;
 use windows_core::{GUID, HRESULT, HSTRING, Interface, s};
 
@@ -190,10 +190,13 @@ fn sharp() -> Option<GetClassObject> {
     static FUNCTION: OnceLock<Option<GetClassObject>> = OnceLock::new();
     *FUNCTION.get_or_init(|| {
         let path = sharp_path()?;
+        // The way COM loads a server: what the DLL needs is looked for next to it
+        let path = std::path::absolute(&path).unwrap_or(path);
         // SAFETY: the library is loaded once and never freed; the export has the signature COM defines.
         unsafe {
-            let module = LoadLibraryW(&HSTRING::from(path.as_os_str()))
-                .unwrap_or_else(|error| panic!("{path:?} could not be loaded: {error}"));
+            let module =
+                LoadLibraryExW(&HSTRING::from(path.as_os_str()), None, LOAD_WITH_ALTERED_SEARCH_PATH)
+                    .unwrap_or_else(|error| panic!("{path:?} could not be loaded: {error}"));
             let function = GetProcAddress(module, s!("DllGetClassObject"))
                 .unwrap_or_else(|| panic!("{path:?} does not export DllGetClassObject"));
             Some(std::mem::transmute::<unsafe extern "system" fn() -> isize, GetClassObject>(function))
