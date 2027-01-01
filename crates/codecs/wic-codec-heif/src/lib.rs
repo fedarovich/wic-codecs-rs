@@ -14,6 +14,7 @@
 
 mod boxes;
 mod common;
+mod convert;
 mod decoder;
 mod encoder;
 mod reader;

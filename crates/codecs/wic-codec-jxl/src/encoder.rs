@@ -272,7 +272,8 @@ impl JpegXlEncoder {
         }
         let mut this = Self {
             encoder,
-            runner: Runner::new(),
+            // An encoder works long enough on any image for its threads to pay
+            runner: Runner::new(u64::MAX),
             output: Box::new(Output { sink, buffer: Vec::new(), error: None }),
             file: None,
             current: None,

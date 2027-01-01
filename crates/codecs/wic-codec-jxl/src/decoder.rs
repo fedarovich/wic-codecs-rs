@@ -65,11 +65,15 @@ impl Session {
         if decoder.is_null() {
             return Err(Error::OutOfMemory("libjxl cannot create a decoder".into()));
         }
-        Ok(Self { decoder, runner: Runner::new(), source, buffer: Vec::new(), given: 0, end: false })
+        Ok(Self { decoder, runner: None, source, buffer: Vec::new(), given: 0, end: false })
     }
 
-    /// Starts over from the beginning of the file, with the events to be told about.
-    fn start(&mut self, events: JxlDecoderStatus) -> Result<()> {
+    /// Starts over from the beginning of the file, with the events to be told about. `pixels` is the number
+    /// of pixels of the frames that will be decoded, which the threads are started for: none for 0.
+    fn start(&mut self, events: JxlDecoderStatus, pixels: u64) -> Result<()> {
+        if pixels > 0 && self.runner.is_none() {
+            self.runner = Runner::new(pixels);
+        }
         // SAFETY: the decoder is valid; resetting it drops its hold on the input buffer. The runner lives
         // as long as the decoder.
         unsafe {
@@ -219,7 +223,7 @@ impl JpegXlDecoder {
     /// [`Error::BadImage`] for a file the library does not parse, or the error of the stream.
     pub fn new(source: Box<dyn Source>) -> Result<Self> {
         let mut session = Session::new(source)?;
-        session.start(JXL_DEC_BASIC_INFO | JXL_DEC_COLOR_ENCODING | JXL_DEC_FRAME)?;
+        session.start(JXL_DEC_BASIC_INFO | JXL_DEC_COLOR_ENCODING | JXL_DEC_FRAME, 0)?;
         let mut info = None;
         let mut icc = None;
         let mut durations = Vec::new();
@@ -338,7 +342,7 @@ impl JpegXlDecoder {
     /// Reads the EXIF and XMP boxes of the file.
     fn read_boxes(&mut self) -> Result<Boxes> {
         self.next = None;
-        self.session.start(JXL_DEC_BOX)?;
+        self.session.start(JXL_DEC_BOX, 0)?;
         let decoder = self.session.decoder;
         // Boxes that are compressed are read as what they hold. This is said before the first of them.
         // SAFETY: the decoder is valid.
@@ -454,7 +458,8 @@ impl Decoder for JpegXlDecoder {
         }
         if self.next.is_none_or(|next| next > index) {
             self.next = None;
-            self.session.start(JXL_DEC_FRAME | JXL_DEC_FULL_IMAGE)?;
+            let pixels = u64::from(self.info.xsize) * u64::from(self.info.ysize);
+            self.session.start(JXL_DEC_FRAME | JXL_DEC_FULL_IMAGE, pixels.max(1))?;
             self.next = Some(0);
         }
         let skip = index - self.next.unwrap_or(0);

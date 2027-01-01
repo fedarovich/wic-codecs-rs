@@ -12,6 +12,8 @@ publish.workspace = true
 [dependencies]
 wic-codecs-core = { path = "../../wic-codecs-core" }
 wcr-heif-sys = { path = "../../sys/heif-sys" }
+# Its converter from YCbCr to RGB, which is faster than the one of libheif
+wcr-avif-sys = { path = "../../sys/avif-sys" }
 
 [lints]
 workspace = true
