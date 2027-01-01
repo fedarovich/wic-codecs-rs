@@ -67,6 +67,27 @@ pub(crate) fn write_error(code: ERR, stream: Option<io::Error>, doing: &str) -> 
     }
 }
 
+/// The tags of the first directory of an EXIF block that the library keeps as text of its own, each with
+/// the place it has there: what describes the picture, who made it and with what.
+pub(crate) const DESCRIPTIONS: [u16; 10] = [269, 270, 271, 272, 285, 305, 306, 315, 316, 33432];
+
+/// Returns the place the library keeps the text of a tag at.
+pub(crate) fn description(texts: &mut DESCRIPTIVEMETADATA, tag: u16) -> Option<&mut DPKPROPVARIANT> {
+    Some(match tag {
+        269 => &mut texts.pvarDocumentName,
+        270 => &mut texts.pvarImageDescription,
+        271 => &mut texts.pvarCameraMake,
+        272 => &mut texts.pvarCameraModel,
+        285 => &mut texts.pvarPageName,
+        305 => &mut texts.pvarSoftware,
+        306 => &mut texts.pvarDateTime,
+        315 => &mut texts.pvarArtist,
+        316 => &mut texts.pvarHostComputer,
+        33432 => &mut texts.pvarCopyright,
+        _ => return None,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use wic_codecs_core::formats::{self, FormatId};

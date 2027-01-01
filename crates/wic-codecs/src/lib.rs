@@ -5,10 +5,10 @@
 //!
 //! | Class | Interfaces |
 //! |---|---|
-//! | decoder | `IWICBitmapDecoder` |
-//! | decoder frame | `IWICBitmapFrameDecode`, `IWICBitmapSourceTransform` |
+//! | decoder | `IWICBitmapDecoder`, `IWICMetadataBlockReader` |
+//! | decoder frame | `IWICBitmapFrameDecode`, `IWICBitmapSourceTransform`, `IWICMetadataBlockReader` |
 //! | encoder | `IWICBitmapEncoder` |
-//! | encoder frame | `IWICBitmapFrameEncode` |
+//! | encoder frame | `IWICBitmapFrameEncode`, `IWICMetadataBlockWriter` |
 //! | encoder options | `IPropertyBag2` |
 //!
 //! The DLL exports the four functions of an in-process COM server. The class identifiers, and everything else
@@ -25,6 +25,7 @@ mod decoder;
 mod encoder;
 mod error;
 mod log;
+mod metadata;
 mod property_bag;
 mod register;
 mod settings;
