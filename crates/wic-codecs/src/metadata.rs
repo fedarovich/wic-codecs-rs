@@ -35,12 +35,9 @@ use windows::Win32::System::Variant::{VT_BSTR, VT_LPWSTR, VT_UI2, VT_UI4, VT_UNK
 use windows::Win32::UI::Shell::SHCreateMemStream;
 use windows_core::{ComObject, GUID, HRESULT, IUnknown, Interface, PWSTR, implement};
 
-use crate::error::{ComResult, Failure, guard, out};
+use crate::error::{ComResult, Failure, PROPERTY_NOT_FOUND, guard, out};
 use crate::log;
 use crate::util::imaging_factory;
-
-/// `WINCODEC_ERR_PROPERTYNOTFOUND`.
-const PROPERTY_NOT_FOUND: HRESULT = HRESULT(0x8898_2F40_u32 as i32);
 
 /// The tag of an XMP packet in a TIFF directory.
 const XMP_TAG: u16 = 700;

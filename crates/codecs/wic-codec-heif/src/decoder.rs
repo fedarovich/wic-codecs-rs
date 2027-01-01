@@ -137,6 +137,26 @@ fn load(input: &mut Input) -> Result<Context> {
 }
 
 /// Describes a still image of a file.
+/// Returns whether the library of this build decodes pictures coded as an item type or a sample entry says.
+/// What is not a coding of video is left to the library.
+fn decodes(coding: u32) -> bool {
+    let format = match &coding.to_be_bytes() {
+        b"hvc1" | b"hev1" => heif_compression_HEVC,
+        b"avc1" | b"avc3" => heif_compression_AVC,
+        b"av01" => heif_compression_AV1,
+        b"vvc1" | b"vvi1" => heif_compression_VVC,
+        b"evc1" => heif_compression_EVC,
+        _ => return true,
+    };
+    // SAFETY: a plain call.
+    unsafe { heif_have_decoder_for_format(format) != 0 }
+}
+
+/// What a file with pictures of another codec is refused with: an AVIF file is a HEIF file too.
+fn foreign() -> Error {
+    Error::unsupported("the pictures of the HEIF file are coded in a way this codec does not decode")
+}
+
 fn still(handle: Handle) -> Result<Still> {
     // SAFETY: the handle is valid; the tiling is plain data the library fills in.
     unsafe {
@@ -389,6 +409,22 @@ impl HeifDecoder {
             for (index, identifier) in identifiers.into_iter().enumerate() {
                 let mut handle = Handle(std::ptr::null_mut());
                 let error = heif_context_get_image_handle(context.0, identifier, &mut handle.0);
+                if ok(&error) && !handle.0.is_null() {
+                    // A grid is coded as its tiles are
+                    let mut coded = identifier;
+                    if heif_item_get_item_type(context.0, identifier) == u32::from_be_bytes(*b"grid") {
+                        let tile = heif_image_handle_get_grid_image_tile_id(handle.0, 0, 0, 0, &mut coded);
+                        if !ok(&tile) {
+                            coded = identifier;
+                        }
+                    }
+                    if !decodes(heif_item_get_item_type(context.0, coded)) {
+                        if index == 0 {
+                            return Err(foreign());
+                        }
+                        continue;
+                    }
+                }
                 match (ok(&error) && !handle.0.is_null()).then_some(handle).map(still) {
                     Some(Ok(still)) => stills.push(still),
                     // A picture that cannot be had leaves the others, unless it is the one the file is for
@@ -405,6 +441,10 @@ impl HeifDecoder {
             Some(timing) if moving && (stills.is_empty() || !still_file) => {
                 drop(stills);
                 let track = Self::track(&context, &timing)?;
+                // SAFETY: the track is valid.
+                if !decodes(unsafe { heif_track_get_sample_entry_type_of_first_cluster(track.0) }) {
+                    return Err(foreign());
+                }
                 let (mut width, mut height) = (0u16, 0u16);
                 // SAFETY: the track is valid.
                 let (sized, alpha, repetitions) = unsafe {
