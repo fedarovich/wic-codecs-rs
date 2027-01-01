@@ -6,4 +6,7 @@ fn main() {
     // have them marked PRIVATE in a module definition file, which only keeps them out of an import library
     // nobody links against
     println!("cargo:rustc-cdylib-link-arg=/IGNORE:4104");
+    // The map file tells cargo xtask build which libraries went into the DLL: it lies next to the DLL in
+    // the directory cargo has the linker write to
+    println!("cargo:rustc-cdylib-link-arg=/MAP");
 }
