@@ -742,6 +742,226 @@ narrow a run:
 ### Benchmark results
 
 <!-- benchmarks:begin -->
+
+<!-- Made by `cargo xtask bench-report --readme` from a run of the benchmarks: not written by hand. -->
+
+Measured on 2027-01-01 on an AMD Ryzen 7 3700X 8-Core Processor (16 logical processors) with Windows 10.0.26300.10251, x64.
+
+#### The codecs of this project
+
+Encoding:
+
+| Format | 256² | 1024² | 4096² |
+|---|---:|---:|---:|
+| JPEG, lossy | 174 µs | 2.34 ms | 38.2 ms |
+| JPEG, lossless | 3.70 ms | 51.5 ms | 771 ms |
+| WebP, lossy | 7.70 ms | 119 ms | 1.89 s |
+| WebP, lossless | 69.1 ms | 512 ms | 8.57 s |
+| JPEG XL, lossy | 16.4 ms | 115 ms | 1.81 s |
+| JPEG XL, lossless | 62.9 ms | 156 ms | 3.05 s |
+| JPEG 2000, lossy | 2.92 ms | 23.3 ms | 455 ms |
+| JPEG 2000, lossless | 3.01 ms | 24.6 ms | 453 ms |
+| JPEG XR, lossy | 1.84 ms | 29.2 ms | 468 ms |
+| JPEG XR, lossless | 2.53 ms | 37.5 ms | 472 ms |
+| AVIF, lossy | 11.1 ms | 51.9 ms | 705 ms |
+| AVIF, lossless | 37.6 ms | 142 ms | 1.59 s |
+| HEIC, lossy | 10.5 ms | 49.3 ms | 379 ms |
+| HEIC, lossless | 16.2 ms | 86.8 ms | 693 ms |
+
+The files, with the distance of a file that is not the picture from the picture (PSNR):
+
+| Format | 256² | 1024² | 4096² |
+|---|---:|---:|---:|
+| JPEG, lossy | 9.66 KB, 40.8 dB | 128 KB, 40.7 dB | 1.91 MB, 40.7 dB |
+| JPEG, lossless | 97.3 KB | 1.51 MB | 24.2 MB |
+| WebP, lossy | 992 B, 36.3 dB | 9.75 KB, 37.3 dB | 122 KB, 36.0 dB |
+| WebP, lossless | 44.4 KB | 629 KB | 8.27 MB |
+| JPEG XL, lossy | 5.62 KB, 41.2 dB | 76.1 KB, 41.1 dB | 1.15 MB, 41.1 dB |
+| JPEG XL, lossless | 29.1 KB | 453 KB | 16.4 MB |
+| JPEG 2000, lossy | 14.0 KB, 45.0 dB | 223 KB, 45.0 dB | 3.51 MB, 45.1 dB |
+| JPEG 2000, lossless | 41.6 KB | 598 KB | 8.37 MB |
+| JPEG XR, lossy | 23.1 KB, 48.1 dB | 364 KB, 47.9 dB | 5.64 MB, 48.0 dB |
+| JPEG XR, lossless | 62.5 KB | 800 KB | 9.33 MB |
+| AVIF, lossy | 1.47 KB, 39.5 dB | 14.5 KB, 38.9 dB | 203 KB, 38.8 dB |
+| AVIF, lossless | 85.9 KB | 1.31 MB | 20.9 MB |
+| HEIC, lossy | 1.37 KB, 38.7 dB | 7.36 KB, 38.7 dB | 76.5 KB, 38.8 dB |
+| HEIC, lossless | 38.4 KB, 45.5 dB | 546 KB, 44.8 dB | 7.83 MB, 44.7 dB |
+
+Decoding:
+
+| Format | 256² | 1024² | 4096² |
+|---|---:|---:|---:|
+| JPEG, lossy | 210 µs | 2.65 ms | 40.8 ms |
+| JPEG, lossless | 1.25 ms | 18.5 ms | 287 ms |
+| WebP, lossy | 657 µs | 9.20 ms | 137 ms |
+| WebP, lossless | 885 µs | 13.0 ms | 230 ms |
+| JPEG XL, lossy | 2.41 ms | 8.43 ms | 72.9 ms |
+| JPEG XL, lossless | 9.44 ms | 30.9 ms | 235 ms |
+| JPEG 2000, lossy | 2.98 ms | 22.3 ms | 376 ms |
+| JPEG 2000, lossless | 3.56 ms | 26.7 ms | 418 ms |
+| JPEG XR, lossy | 1.62 ms | 25.8 ms | 435 ms |
+| JPEG XR, lossless | 2.22 ms | 31.1 ms | 416 ms |
+| AVIF, lossy | 346 µs | 2.30 ms | 22.9 ms |
+| AVIF, lossless | 5.11 ms | 22.9 ms | 204 ms |
+| HEIC, lossy | 1.50 ms | 11.1 ms | 165 ms |
+| HEIC, lossless | 4.80 ms | 38.3 ms | 505 ms |
+
+Decoding to 256 by 256 pixels:
+
+| Format | 1024² | 4096² |
+|---|---:|---:|
+| JPEG, lossy | 1.64 ms | 21.0 ms |
+| JPEG, lossless | 19.5 ms | 294 ms |
+| WebP, lossy | 3.52 ms | 31.0 ms |
+| WebP, lossless | 16.7 ms | 264 ms |
+| JPEG XL, lossy | 10.1 ms | 86.8 ms |
+| JPEG XL, lossless | 32.6 ms | 251 ms |
+| JPEG 2000, lossy | 3.40 ms | 7.62 ms |
+| JPEG 2000, lossless | 3.87 ms | 8.53 ms |
+| JPEG XR, lossy | 2.62 ms | 15.4 ms |
+| JPEG XR, lossless | 3.98 ms | 15.3 ms |
+| AVIF, lossy | 3.62 ms | 32.4 ms |
+| AVIF, lossless | 25.1 ms | 222 ms |
+| HEIC, lossy | 12.3 ms | 170 ms |
+| HEIC, lossless | 39.6 ms | 516 ms |
+
+The most memory the process takes beyond what it had, for the picture of 4096² pixels, whose pixels are 48 MB:
+
+| Format | Encoding | Decoding |
+|---|---:|---:|
+| JPEG, lossy | 6 MB | 4 MB |
+| JPEG, lossless | 96 MB | 49 MB |
+| WebP, lossy | 98 MB | 2 MB |
+| WebP, lossless | 438 MB | 90 MB |
+| JPEG XL, lossy | 406 MB | 65 MB |
+| JPEG XL, lossless | 196 MB | 240 MB |
+| JPEG 2000, lossy | 490 MB | 204 MB |
+| JPEG 2000, lossless | 507 MB | 218 MB |
+| JPEG XR, lossy | 13 MB | 14 MB |
+| JPEG XR, lossless | 26 MB | 22 MB |
+| AVIF, lossy | 608 MB | 63 MB |
+| AVIF, lossless | 600 MB | 145 MB |
+| HEIC, lossy | 145 MB | 85 MB |
+| HEIC, lossless | 141 MB | 211 MB |
+
+#### Against the codecs of Windows
+
+Decoding:
+
+| Format | 256² Windows | 256² codec | 1024² Windows | 1024² codec | 4096² Windows | 4096² codec |
+|---|---:|---:|---:|---:|---:|---:|
+| JPEG, lossy | 209 µs | 210 µs (1.00×) | 2.81 ms | 2.65 ms (0.94×) | 43.7 ms | 40.8 ms (0.93×) |
+| JPEG, lossless | 1.25 ms | 1.25 ms (1.00×) | 18.7 ms | 18.5 ms (0.99×) | 290 ms | 287 ms (0.99×) |
+| WebP, lossy | 727 µs | 657 µs (0.90×) | 10.4 ms | 9.20 ms (0.88×) | 166 ms | 137 ms (0.82×) |
+| WebP, lossless | 948 µs | 885 µs (0.93×) | 13.8 ms | 13.0 ms (0.94×) | 251 ms | 230 ms (0.92×) |
+| JPEG XR, lossy | 2.43 ms | 1.62 ms (0.67×) | 38.5 ms | 25.8 ms (0.67×) | 598 ms | 435 ms (0.73×) |
+| JPEG XR, lossless | 4.35 ms | 2.22 ms (0.51×) | 68.6 ms | 31.1 ms (0.45×) | 788 ms | 416 ms (0.53×) |
+
+Encoding:
+
+| Format | 256² Windows | 256² codec | 1024² Windows | 1024² codec | 4096² Windows | 4096² codec |
+|---|---:|---:|---:|---:|---:|---:|
+| JPEG, lossy | 170 µs | 174 µs (1.02×) | 2.44 ms | 2.34 ms (0.96×) | 39.9 ms | 38.2 ms (0.96×) |
+| JPEG XR, lossy | 917 µs | 1.84 ms (2.01×) | 14.0 ms | 29.2 ms (2.09×) | 225 ms | 468 ms (2.08×) |
+| JPEG XR, lossless | 2.32 ms | 2.53 ms (1.09×) | 35.3 ms | 37.5 ms (1.06×) | 445 ms | 472 ms (1.06×) |
+| HEIC, lossless | 4.32 ms | 16.2 ms (3.74×) | 70.8 ms | 86.8 ms (1.23×) | 1.02 s | 693 ms (0.68×) |
+
+The files they write:
+
+| Format | 256² Windows | 256² codec | 1024² Windows | 1024² codec | 4096² Windows | 4096² codec |
+|---|---:|---:|---:|---:|---:|---:|
+| JPEG, lossy | 9.66 KB, 40.8 dB | 9.66 KB, 40.8 dB (1.00×) | 128 KB, 40.7 dB | 128 KB, 40.7 dB (1.00×) | 1.91 MB, 40.7 dB | 1.91 MB, 40.7 dB (1.00×) |
+| JPEG XR, lossy | 8.69 KB, 42.6 dB | 23.1 KB, 48.1 dB (2.66×) | 119 KB, 43.0 dB | 364 KB, 47.9 dB (3.06×) | 1.81 MB, 43.1 dB | 5.64 MB, 48.0 dB (3.12×) |
+| JPEG XR, lossless | 62.5 KB | 62.5 KB (1.00×) | 800 KB | 800 KB (1.00×) | 9.33 MB | 9.33 MB (1.00×) |
+| HEIC, lossless | 154 KB | 38.4 KB, 45.5 dB (0.25×) | 1.82 MB | 546 KB, 44.8 dB (0.29×) | 23.6 MB | 7.83 MB, 44.7 dB (0.33×) |
+
+Thumbnails:
+
+| Format | 1024² Windows | 1024² codec | 4096² Windows | 4096² codec |
+|---|---:|---:|---:|---:|
+| JPEG, lossy | 1.78 ms | 1.64 ms (0.92×) | 23.7 ms | 21.0 ms (0.89×) |
+| WebP, lossy | 11.5 ms | 3.52 ms (0.30×) | 173 ms | 31.0 ms (0.18×) |
+| WebP, lossless | 14.9 ms | 16.7 ms (1.13×) | 257 ms | 264 ms (1.03×) |
+| JPEG XR, lossy | 5.63 ms | 2.62 ms (0.47×) | 6.48 ms | 15.4 ms (2.37×) |
+| JPEG XR, lossless | 9.51 ms | 3.98 ms (0.42×) | 6.51 ms | 15.3 ms (2.35×) |
+
+
+#### Against WicCodecsSharp
+
+WicCodecsSharp is release v0.9.1.
+
+Decoding:
+
+| Format | 256² Sharp | 256² codec | 1024² Sharp | 1024² codec | 4096² Sharp | 4096² codec |
+|---|---:|---:|---:|---:|---:|---:|
+| JPEG, lossy | 229 µs | 210 µs (0.91×) | 2.56 ms | 2.65 ms (1.04×) | 37.0 ms | 40.8 ms (1.10×) |
+| JPEG, lossless | 1.39 ms | 1.25 ms (0.90×) | 21.5 ms | 18.5 ms (0.86×) | 339 ms | 287 ms (0.85×) |
+| WebP, lossy | 254 µs | 657 µs (2.59×) | 3.25 ms | 9.20 ms (2.83×) | 49.4 ms | 137 ms (2.76×) |
+| WebP, lossless | 562 µs | 885 µs (1.57×) | 6.55 ms | 13.0 ms (1.99×) | 111 ms | 230 ms (2.07×) |
+| JPEG XL, lossy | 1.25 ms | 2.41 ms (1.93×) | 6.93 ms | 8.43 ms (1.22×) | 78.3 ms | 72.9 ms (0.93×) |
+| JPEG XL, lossless | 7.73 ms | 9.44 ms (1.22×) | 26.2 ms | 30.9 ms (1.18×) | 198 ms | 235 ms (1.19×) |
+| JPEG 2000, lossy | 843 µs | 2.98 ms (3.54×) | 8.74 ms | 22.3 ms (2.55×) | 170 ms | 376 ms (2.21×) |
+| JPEG 2000, lossless | 1.19 ms | 3.56 ms (3.00×) | 15.3 ms | 26.7 ms (1.75×) | 252 ms | 418 ms (1.66×) |
+| AVIF, lossy | 927 µs | 346 µs (0.37×) | 3.98 ms | 2.30 ms (0.58×) | 50.4 ms | 22.9 ms (0.45×) |
+| AVIF, lossless | 9.04 ms | 5.11 ms (0.57×) | 38.9 ms | 22.9 ms (0.59×) | 354 ms | 204 ms (0.58×) |
+| HEIC, lossy | 750 µs | 1.50 ms (2.00×) | 6.74 ms | 11.1 ms (1.65×) | 104 ms | 165 ms (1.58×) |
+| HEIC, lossless | 2.38 ms | 4.80 ms (2.01×) | 17.4 ms | 38.3 ms (2.20×) | 233 ms | 505 ms (2.16×) |
+
+Encoding:
+
+| Format | 256² Sharp | 256² codec | 1024² Sharp | 1024² codec | 4096² Sharp | 4096² codec |
+|---|---:|---:|---:|---:|---:|---:|
+| JPEG, lossy | 296 µs | 174 µs (0.59×) | 2.29 ms | 2.34 ms (1.02×) | 35.2 ms | 38.2 ms (1.09×) |
+| WebP, lossy | 3.58 ms | 7.70 ms (2.15×) | 54.1 ms | 119 ms (2.19×) | 828 ms | 1.89 s (2.28×) |
+| WebP, lossless | 57.8 ms | 69.1 ms (1.20×) | 419 ms | 512 ms (1.22×) | 5.50 s | 8.57 s (1.56×) |
+| JPEG XL, lossy | 3.64 ms | 16.4 ms (4.51×) | 19.8 ms | 115 ms (5.81×) | 247 ms | 1.81 s (7.34×) |
+| JPEG XL, lossless | 96.9 ms | 62.9 ms (0.65×) | 132 ms | 156 ms (1.18×) | 922 ms | 3.05 s (3.31×) |
+| JPEG 2000, lossy | 989 µs | 2.92 ms (2.95×) | 7.27 ms | 23.3 ms (3.20×) | 128 ms | 455 ms (3.56×) |
+| JPEG 2000, lossless | 2.02 ms | 3.01 ms (1.49×) | 21.2 ms | 24.6 ms (1.16×) | 339 ms | 453 ms (1.34×) |
+| AVIF, lossy | 228 ms | 11.1 ms (0.05×) | 3.13 s | 51.9 ms (0.02×) | 23.6 s | 705 ms (0.03×) |
+| AVIF, lossless | 248 ms | 37.6 ms (0.15×) | 3.44 s | 142 ms (0.04×) | 27.8 s | 1.59 s (0.06×) |
+| HEIC, lossy | 114 ms | 10.5 ms (0.09×) | 1.78 s | 49.3 ms (0.03×) | 28.2 s | 379 ms (0.01×) |
+| HEIC, lossless | 140 ms | 16.2 ms (0.12×) | 2.23 s | 86.8 ms (0.04×) | 34.8 s | 693 ms (0.02×) |
+
+The files they write:
+
+| Format | 256² Sharp | 256² codec | 1024² Sharp | 1024² codec | 4096² Sharp | 4096² codec |
+|---|---:|---:|---:|---:|---:|---:|
+| JPEG, lossy | 6.95 KB, 40.9 dB | 9.66 KB, 40.8 dB (1.39×) | 88.0 KB, 40.9 dB | 128 KB, 40.7 dB (1.45×) | 1.27 MB, 40.9 dB | 1.91 MB, 40.7 dB (1.51×) |
+| WebP, lossy | 868 B, 38.2 dB | 992 B, 36.3 dB (1.14×) | 7.54 KB, 38.9 dB | 9.75 KB, 37.3 dB (1.29×) | 87.1 KB, 39.1 dB | 122 KB, 36.0 dB (1.40×) |
+| WebP, lossless | 43.5 KB | 44.4 KB (1.02×) | 604 KB | 629 KB (1.04×) | 7.71 MB | 8.27 MB (1.07×) |
+| JPEG XL, lossy | 1.31 KB, 40.4 dB | 5.62 KB, 41.2 dB (4.29×) | 10.2 KB, 40.3 dB | 76.1 KB, 41.1 dB (7.46×) | 187 KB, 40.2 dB | 1.15 MB, 41.1 dB (6.31×) |
+| JPEG XL, lossless | 27.5 KB | 29.1 KB (1.06×) | 428 KB | 453 KB (1.06×) | 6.57 MB | 16.4 MB (2.49×) |
+| JPEG 2000, lossy | 5.57 KB, 40.4 dB | 14.0 KB, 45.0 dB (2.52×) | 84.5 KB, 40.4 dB | 223 KB, 45.0 dB (2.64×) | 1.32 MB, 40.2 dB | 3.51 MB, 45.1 dB (2.67×) |
+| JPEG 2000, lossless | 41.5 KB | 41.6 KB (1.00×) | 598 KB | 598 KB (1.00×) | 8.37 MB | 8.37 MB (1.00×) |
+| AVIF, lossy | 992 B, 39.7 dB | 1.47 KB, 39.5 dB (1.51×) | 14.2 KB, 39.6 dB | 14.5 KB, 38.9 dB (1.02×) | 210 KB, 39.6 dB | 203 KB, 38.8 dB (0.97×) |
+| AVIF, lossless | 68.2 KB | 85.9 KB (1.26×) | 933 KB | 1.31 MB (1.44×) | 13.4 MB | 20.9 MB (1.56×) |
+| HEIC, lossy | 15.6 KB, 43.4 dB | 1.37 KB, 38.7 dB (0.09×) | 246 KB, 43.1 dB | 7.36 KB, 38.7 dB (0.03×) | 3.79 MB, 43.0 dB | 76.5 KB, 38.8 dB (0.02×) |
+| HEIC, lossless | 89.4 KB | 38.4 KB, 45.5 dB (0.43×) | 1.36 MB | 546 KB, 44.8 dB (0.39×) | 21.6 MB | 7.83 MB, 44.7 dB (0.36×) |
+
+Thumbnails:
+
+| Format | 1024² Sharp | 1024² codec | 4096² Sharp | 4096² codec |
+|---|---:|---:|---:|---:|
+| JPEG, lossy | 2.25 ms | 1.64 ms (0.73×) | 31.7 ms | 21.0 ms (0.66×) |
+| JPEG, lossless | 22.6 ms | 19.5 ms (0.86×) | 352 ms | 294 ms (0.84×) |
+| WebP, lossy | 4.69 ms | 3.52 ms (0.75×) | 73.7 ms | 31.0 ms (0.42×) |
+| WebP, lossless | 8.00 ms | 16.7 ms (2.09×) | 125 ms | 264 ms (2.12×) |
+| JPEG XL, lossy | 8.61 ms | 10.1 ms (1.17×) | 35.0 ms | 86.8 ms (2.48×) |
+| JPEG XL, lossless | 27.5 ms | 32.6 ms (1.19×) | 205 ms | 251 ms (1.22×) |
+| JPEG 2000, lossy | 1.34 ms | 3.40 ms (2.53×) | 4.04 ms | 7.62 ms (1.89×) |
+| JPEG 2000, lossless | 1.63 ms | 3.87 ms (2.38×) | 6.63 ms | 8.53 ms (1.29×) |
+| AVIF, lossy | 5.95 ms | 3.62 ms (0.61×) | 61.9 ms | 32.4 ms (0.52×) |
+| AVIF, lossless | 40.9 ms | 25.1 ms (0.61×) | 368 ms | 222 ms (0.60×) |
+| HEIC, lossy | 9.01 ms | 12.3 ms (1.36×) | 115 ms | 170 ms (1.48×) |
+| HEIC, lossless | 20.3 ms | 39.6 ms (1.95×) | 243 ms | 516 ms (2.12×) |
+
+
+Where a decoder does not read the file of this project, every decoder reads the file of another codec:
+
+- HEIC, lossless: the file WicCodecsSharp wrote.
+- HEIC, lossy: the file WicCodecsSharp wrote.
+
 <!-- benchmarks:end -->
 
 ## Limitations
