@@ -6,18 +6,23 @@
 //! | Memory limit in MiB | `WICCODECSRS_MEMORY_LIMIT_MB` | `MemoryLimitMB` |
 //!
 //! The registry values live in `Software\WicCodecsRs`, in `HKEY_CURRENT_USER` and `HKEY_LOCAL_MACHINE`. The
-//! environment wins over the user's key, which wins over the machine's.
+//! environment wins over the user's key, which wins over the machine's. On 64-bit Windows 32-bit programs
+//! read the same keys as 64-bit programs, not the ones under `WOW6432Node`.
 
 use std::sync::Once;
 
 use wic_codecs_core::Settings;
 use windows::Win32::System::Registry::{
-    HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, RRF_RT_REG_DWORD, RRF_RT_REG_SZ, RegGetValueW,
+    HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, REG_ROUTINE_FLAGS, RRF_RT_REG_DWORD, RRF_RT_REG_SZ,
+    RRF_SUBKEY_WOW6464KEY, RegGetValueW,
 };
 use windows::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
 use windows_core::{HSTRING, PCWSTR, w};
 
 const KEY: PCWSTR = w!(r"Software\WicCodecsRs");
+
+/// 32-bit programs on 64-bit Windows read the key 64-bit programs read: one setting serves both.
+const VIEW: REG_ROUTINE_FLAGS = RRF_SUBKEY_WOW6464KEY;
 
 static INIT: Once = Once::new();
 
@@ -64,7 +69,7 @@ fn read_registry(root: HKEY, value: &str) -> Option<u64> {
             root,
             KEY,
             &name,
-            RRF_RT_REG_DWORD,
+            RRF_RT_REG_DWORD | VIEW,
             None,
             Some((&raw mut number).cast()),
             Some(&mut size),
@@ -77,7 +82,15 @@ fn read_registry(root: HKEY, value: &str) -> Option<u64> {
     let mut size = size_of_val(&text) as u32;
     // SAFETY: the buffer is valid for writes of the size passed, in bytes.
     let result = unsafe {
-        RegGetValueW(root, KEY, &name, RRF_RT_REG_SZ, None, Some(text.as_mut_ptr().cast()), Some(&mut size))
+        RegGetValueW(
+            root,
+            KEY,
+            &name,
+            RRF_RT_REG_SZ | VIEW,
+            None,
+            Some(text.as_mut_ptr().cast()),
+            Some(&mut size),
+        )
     };
     if result.is_err() {
         return None;
