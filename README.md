@@ -757,20 +757,20 @@ Encoding:
 
 | Format | 256² | 1024² | 4096² |
 |---|---:|---:|---:|
-| JPEG, lossy | 174 µs | 2.34 ms | 38.2 ms |
-| JPEG, lossless | 3.70 ms | 51.5 ms | 771 ms |
-| WebP, lossy | 7.70 ms | 119 ms | 1.89 s |
-| WebP, lossless | 69.1 ms | 512 ms | 8.57 s |
-| JPEG XL, lossy | 16.4 ms | 115 ms | 1.81 s |
-| JPEG XL, lossless | 62.9 ms | 156 ms | 3.05 s |
-| JPEG 2000, lossy | 2.92 ms | 23.3 ms | 455 ms |
-| JPEG 2000, lossless | 3.01 ms | 24.6 ms | 453 ms |
-| JPEG XR, lossy | 1.84 ms | 29.2 ms | 468 ms |
-| JPEG XR, lossless | 2.53 ms | 37.5 ms | 472 ms |
-| AVIF, lossy | 11.1 ms | 51.9 ms | 705 ms |
-| AVIF, lossless | 37.6 ms | 142 ms | 1.59 s |
-| HEIC, lossy | 10.5 ms | 49.3 ms | 379 ms |
-| HEIC, lossless | 16.2 ms | 86.8 ms | 693 ms |
+| JPEG, lossy | 175 µs | 2.34 ms | 38.3 ms |
+| JPEG, lossless | 3.62 ms | 50.4 ms | 753 ms |
+| WebP, lossy | 7.59 ms | 118 ms | 1.89 s |
+| WebP, lossless | 75.8 ms | 522 ms | 8.44 s |
+| JPEG XL, lossy | 16.1 ms | 112 ms | 1.77 s |
+| JPEG XL, lossless | 62.9 ms | 154 ms | 3.00 s |
+| JPEG 2000, lossy | 2.96 ms | 24.1 ms | 447 ms |
+| JPEG 2000, lossless | 2.97 ms | 24.9 ms | 461 ms |
+| JPEG XR, lossy | 1.83 ms | 29.0 ms | 464 ms |
+| JPEG XR, lossless | 2.54 ms | 37.2 ms | 470 ms |
+| AVIF, lossy | 10.9 ms | 50.7 ms | 696 ms |
+| AVIF, lossless | 37.5 ms | 141 ms | 1.57 s |
+| HEIC, lossy | 10.3 ms | 48.4 ms | 366 ms |
+| HEIC, lossless | 16.4 ms | 87.2 ms | 697 ms |
 
 The files, with the distance of a file that is not the picture from the picture (PSNR):
 
@@ -795,58 +795,58 @@ Decoding:
 
 | Format | 256² | 1024² | 4096² |
 |---|---:|---:|---:|
-| JPEG, lossy | 210 µs | 2.65 ms | 40.8 ms |
-| JPEG, lossless | 1.25 ms | 18.5 ms | 287 ms |
-| WebP, lossy | 657 µs | 9.20 ms | 137 ms |
-| WebP, lossless | 885 µs | 13.0 ms | 230 ms |
-| JPEG XL, lossy | 2.41 ms | 8.43 ms | 72.9 ms |
-| JPEG XL, lossless | 9.44 ms | 30.9 ms | 235 ms |
-| JPEG 2000, lossy | 2.98 ms | 22.3 ms | 376 ms |
-| JPEG 2000, lossless | 3.56 ms | 26.7 ms | 418 ms |
-| JPEG XR, lossy | 1.62 ms | 25.8 ms | 435 ms |
-| JPEG XR, lossless | 2.22 ms | 31.1 ms | 416 ms |
-| AVIF, lossy | 346 µs | 2.30 ms | 22.9 ms |
-| AVIF, lossless | 5.11 ms | 22.9 ms | 204 ms |
-| HEIC, lossy | 1.50 ms | 11.1 ms | 165 ms |
-| HEIC, lossless | 4.80 ms | 38.3 ms | 505 ms |
+| JPEG, lossy | 210 µs | 2.64 ms | 40.6 ms |
+| JPEG, lossless | 1.25 ms | 18.4 ms | 286 ms |
+| WebP, lossy | 655 µs | 9.03 ms | 136 ms |
+| WebP, lossless | 914 µs | 13.5 ms | 237 ms |
+| JPEG XL, lossy | 2.44 ms | 8.44 ms | 68.8 ms |
+| JPEG XL, lossless | 9.38 ms | 30.7 ms | 230 ms |
+| JPEG 2000, lossy | 2.99 ms | 22.5 ms | 377 ms |
+| JPEG 2000, lossless | 3.67 ms | 27.3 ms | 425 ms |
+| JPEG XR, lossy | 1.61 ms | 25.6 ms | 429 ms |
+| JPEG XR, lossless | 2.21 ms | 30.5 ms | 415 ms |
+| AVIF, lossy | 345 µs | 2.30 ms | 22.6 ms |
+| AVIF, lossless | 5.10 ms | 23.0 ms | 197 ms |
+| HEIC, lossy | 1.50 ms | 13.1 ms | 127 ms |
+| HEIC, lossless | 4.69 ms | 46.7 ms | 421 ms |
 
 Decoding to 256 by 256 pixels:
 
 | Format | 1024² | 4096² |
 |---|---:|---:|
-| JPEG, lossy | 1.64 ms | 21.0 ms |
+| JPEG, lossy | 1.65 ms | 21.1 ms |
 | JPEG, lossless | 19.5 ms | 294 ms |
-| WebP, lossy | 3.52 ms | 31.0 ms |
-| WebP, lossless | 16.7 ms | 264 ms |
-| JPEG XL, lossy | 10.1 ms | 86.8 ms |
-| JPEG XL, lossless | 32.6 ms | 251 ms |
-| JPEG 2000, lossy | 3.40 ms | 7.62 ms |
-| JPEG 2000, lossless | 3.87 ms | 8.53 ms |
-| JPEG XR, lossy | 2.62 ms | 15.4 ms |
-| JPEG XR, lossless | 3.98 ms | 15.3 ms |
-| AVIF, lossy | 3.62 ms | 32.4 ms |
-| AVIF, lossless | 25.1 ms | 222 ms |
-| HEIC, lossy | 12.3 ms | 170 ms |
-| HEIC, lossless | 39.6 ms | 516 ms |
+| WebP, lossy | 3.46 ms | 29.9 ms |
+| WebP, lossless | 17.3 ms | 272 ms |
+| JPEG XL, lossy | 10.2 ms | 85.9 ms |
+| JPEG XL, lossless | 31.0 ms | 251 ms |
+| JPEG 2000, lossy | 3.33 ms | 7.45 ms |
+| JPEG 2000, lossless | 3.73 ms | 8.54 ms |
+| JPEG XR, lossy | 2.63 ms | 15.2 ms |
+| JPEG XR, lossless | 3.95 ms | 15.2 ms |
+| AVIF, lossy | 3.60 ms | 32.3 ms |
+| AVIF, lossless | 24.3 ms | 220 ms |
+| HEIC, lossy | 14.3 ms | 133 ms |
+| HEIC, lossless | 47.9 ms | 440 ms |
 
 The most memory the process takes beyond what it had, for the picture of 4096² pixels, whose pixels are 48 MB:
 
 | Format | Encoding | Decoding |
 |---|---:|---:|
-| JPEG, lossy | 6 MB | 4 MB |
+| JPEG, lossy | 2 MB | 4 MB |
 | JPEG, lossless | 96 MB | 49 MB |
 | WebP, lossy | 98 MB | 2 MB |
 | WebP, lossless | 438 MB | 90 MB |
-| JPEG XL, lossy | 406 MB | 65 MB |
-| JPEG XL, lossless | 196 MB | 240 MB |
-| JPEG 2000, lossy | 490 MB | 204 MB |
-| JPEG 2000, lossless | 507 MB | 218 MB |
+| JPEG XL, lossy | 414 MB | 50 MB |
+| JPEG XL, lossless | 192 MB | 54 MB |
+| JPEG 2000, lossy | 481 MB | 204 MB |
+| JPEG 2000, lossless | 577 MB | 218 MB |
 | JPEG XR, lossy | 13 MB | 14 MB |
 | JPEG XR, lossless | 26 MB | 22 MB |
-| AVIF, lossy | 608 MB | 63 MB |
-| AVIF, lossless | 600 MB | 145 MB |
-| HEIC, lossy | 145 MB | 85 MB |
-| HEIC, lossless | 141 MB | 211 MB |
+| AVIF, lossy | 595 MB | 63 MB |
+| AVIF, lossless | 598 MB | 145 MB |
+| HEIC, lossy | 145 MB | 81 MB |
+| HEIC, lossless | 141 MB | 191 MB |
 
 #### Against the codecs of Windows
 
@@ -854,21 +854,21 @@ Decoding:
 
 | Format | 256² Windows | 256² codec | 1024² Windows | 1024² codec | 4096² Windows | 4096² codec |
 |---|---:|---:|---:|---:|---:|---:|
-| JPEG, lossy | 209 µs | 210 µs (1.00×) | 2.81 ms | 2.65 ms (0.94×) | 43.7 ms | 40.8 ms (0.93×) |
-| JPEG, lossless | 1.25 ms | 1.25 ms (1.00×) | 18.7 ms | 18.5 ms (0.99×) | 290 ms | 287 ms (0.99×) |
-| WebP, lossy | 727 µs | 657 µs (0.90×) | 10.4 ms | 9.20 ms (0.88×) | 166 ms | 137 ms (0.82×) |
-| WebP, lossless | 948 µs | 885 µs (0.93×) | 13.8 ms | 13.0 ms (0.94×) | 251 ms | 230 ms (0.92×) |
-| JPEG XR, lossy | 2.43 ms | 1.62 ms (0.67×) | 38.5 ms | 25.8 ms (0.67×) | 598 ms | 435 ms (0.73×) |
-| JPEG XR, lossless | 4.35 ms | 2.22 ms (0.51×) | 68.6 ms | 31.1 ms (0.45×) | 788 ms | 416 ms (0.53×) |
+| JPEG, lossy | 209 µs | 210 µs (1.01×) | 2.79 ms | 2.64 ms (0.95×) | 43.3 ms | 40.6 ms (0.94×) |
+| JPEG, lossless | 1.25 ms | 1.25 ms (1.00×) | 18.5 ms | 18.4 ms (0.99×) | 289 ms | 286 ms (0.99×) |
+| WebP, lossy | 726 µs | 655 µs (0.90×) | 10.4 ms | 9.03 ms (0.86×) | 165 ms | 136 ms (0.82×) |
+| WebP, lossless | 1.02 ms | 914 µs (0.90×) | 13.7 ms | 13.5 ms (0.98×) | 251 ms | 237 ms (0.95×) |
+| JPEG XR, lossy | 2.43 ms | 1.61 ms (0.67×) | 38.3 ms | 25.6 ms (0.67×) | 596 ms | 429 ms (0.72×) |
+| JPEG XR, lossless | 4.30 ms | 2.21 ms (0.51×) | 68.0 ms | 30.5 ms (0.45×) | 777 ms | 415 ms (0.53×) |
 
 Encoding:
 
 | Format | 256² Windows | 256² codec | 1024² Windows | 1024² codec | 4096² Windows | 4096² codec |
 |---|---:|---:|---:|---:|---:|---:|
-| JPEG, lossy | 170 µs | 174 µs (1.02×) | 2.44 ms | 2.34 ms (0.96×) | 39.9 ms | 38.2 ms (0.96×) |
-| JPEG XR, lossy | 917 µs | 1.84 ms (2.01×) | 14.0 ms | 29.2 ms (2.09×) | 225 ms | 468 ms (2.08×) |
-| JPEG XR, lossless | 2.32 ms | 2.53 ms (1.09×) | 35.3 ms | 37.5 ms (1.06×) | 445 ms | 472 ms (1.06×) |
-| HEIC, lossless | 4.32 ms | 16.2 ms (3.74×) | 70.8 ms | 86.8 ms (1.23×) | 1.02 s | 693 ms (0.68×) |
+| JPEG, lossy | 170 µs | 175 µs (1.03×) | 2.42 ms | 2.34 ms (0.97×) | 39.9 ms | 38.3 ms (0.96×) |
+| JPEG XR, lossy | 909 µs | 1.83 ms (2.01×) | 14.0 ms | 29.0 ms (2.07×) | 224 ms | 464 ms (2.08×) |
+| JPEG XR, lossless | 2.33 ms | 2.54 ms (1.09×) | 35.0 ms | 37.2 ms (1.06×) | 442 ms | 470 ms (1.06×) |
+| HEIC, lossless | 4.29 ms | 16.4 ms (3.81×) | 71.3 ms | 87.2 ms (1.22×) | 1.01 s | 697 ms (0.69×) |
 
 The files they write:
 
@@ -883,49 +883,49 @@ Thumbnails:
 
 | Format | 1024² Windows | 1024² codec | 4096² Windows | 4096² codec |
 |---|---:|---:|---:|---:|
-| JPEG, lossy | 1.78 ms | 1.64 ms (0.92×) | 23.7 ms | 21.0 ms (0.89×) |
-| WebP, lossy | 11.5 ms | 3.52 ms (0.30×) | 173 ms | 31.0 ms (0.18×) |
-| WebP, lossless | 14.9 ms | 16.7 ms (1.13×) | 257 ms | 264 ms (1.03×) |
-| JPEG XR, lossy | 5.63 ms | 2.62 ms (0.47×) | 6.48 ms | 15.4 ms (2.37×) |
-| JPEG XR, lossless | 9.51 ms | 3.98 ms (0.42×) | 6.51 ms | 15.3 ms (2.35×) |
+| JPEG, lossy | 1.78 ms | 1.65 ms (0.92×) | 23.4 ms | 21.1 ms (0.90×) |
+| WebP, lossy | 11.5 ms | 3.46 ms (0.30×) | 173 ms | 29.9 ms (0.17×) |
+| WebP, lossless | 14.8 ms | 17.3 ms (1.16×) | 256 ms | 272 ms (1.06×) |
+| JPEG XR, lossy | 5.58 ms | 2.63 ms (0.47×) | 6.46 ms | 15.2 ms (2.36×) |
+| JPEG XR, lossless | 9.48 ms | 3.95 ms (0.42×) | 6.47 ms | 15.2 ms (2.35×) |
 
 
 #### Against WicCodecsSharp
 
-WicCodecsSharp is release v0.9.1.
+WicCodecsSharp is release v27.1.100.
 
 Decoding:
 
 | Format | 256² Sharp | 256² codec | 1024² Sharp | 1024² codec | 4096² Sharp | 4096² codec |
 |---|---:|---:|---:|---:|---:|---:|
-| JPEG, lossy | 229 µs | 210 µs (0.91×) | 2.56 ms | 2.65 ms (1.04×) | 37.0 ms | 40.8 ms (1.10×) |
-| JPEG, lossless | 1.39 ms | 1.25 ms (0.90×) | 21.5 ms | 18.5 ms (0.86×) | 339 ms | 287 ms (0.85×) |
-| WebP, lossy | 254 µs | 657 µs (2.59×) | 3.25 ms | 9.20 ms (2.83×) | 49.4 ms | 137 ms (2.76×) |
-| WebP, lossless | 562 µs | 885 µs (1.57×) | 6.55 ms | 13.0 ms (1.99×) | 111 ms | 230 ms (2.07×) |
-| JPEG XL, lossy | 1.25 ms | 2.41 ms (1.93×) | 6.93 ms | 8.43 ms (1.22×) | 78.3 ms | 72.9 ms (0.93×) |
-| JPEG XL, lossless | 7.73 ms | 9.44 ms (1.22×) | 26.2 ms | 30.9 ms (1.18×) | 198 ms | 235 ms (1.19×) |
-| JPEG 2000, lossy | 843 µs | 2.98 ms (3.54×) | 8.74 ms | 22.3 ms (2.55×) | 170 ms | 376 ms (2.21×) |
-| JPEG 2000, lossless | 1.19 ms | 3.56 ms (3.00×) | 15.3 ms | 26.7 ms (1.75×) | 252 ms | 418 ms (1.66×) |
-| AVIF, lossy | 927 µs | 346 µs (0.37×) | 3.98 ms | 2.30 ms (0.58×) | 50.4 ms | 22.9 ms (0.45×) |
-| AVIF, lossless | 9.04 ms | 5.11 ms (0.57×) | 38.9 ms | 22.9 ms (0.59×) | 354 ms | 204 ms (0.58×) |
-| HEIC, lossy | 750 µs | 1.50 ms (2.00×) | 6.74 ms | 11.1 ms (1.65×) | 104 ms | 165 ms (1.58×) |
-| HEIC, lossless | 2.38 ms | 4.80 ms (2.01×) | 17.4 ms | 38.3 ms (2.20×) | 233 ms | 505 ms (2.16×) |
+| JPEG, lossy | 221 µs | 210 µs (0.95×) | 2.50 ms | 2.64 ms (1.06×) | 36.7 ms | 40.6 ms (1.11×) |
+| JPEG, lossless | 1.38 ms | 1.25 ms (0.91×) | 20.9 ms | 18.4 ms (0.88×) | 342 ms | 286 ms (0.84×) |
+| WebP, lossy | 254 µs | 655 µs (2.58×) | 3.22 ms | 9.03 ms (2.80×) | 50.8 ms | 136 ms (2.68×) |
+| WebP, lossless | 569 µs | 914 µs (1.61×) | 6.84 ms | 13.5 ms (1.97×) | 112 ms | 237 ms (2.11×) |
+| JPEG XL, lossy | 1.26 ms | 2.44 ms (1.93×) | 6.74 ms | 8.44 ms (1.25×) | 75.4 ms | 68.8 ms (0.91×) |
+| JPEG XL, lossless | 7.72 ms | 9.38 ms (1.22×) | 23.9 ms | 30.7 ms (1.29×) | 197 ms | 230 ms (1.17×) |
+| JPEG 2000, lossy | 806 µs | 2.99 ms (3.71×) | 8.58 ms | 22.5 ms (2.62×) | 164 ms | 377 ms (2.30×) |
+| JPEG 2000, lossless | 1.15 ms | 3.67 ms (3.19×) | 14.9 ms | 27.3 ms (1.83×) | 260 ms | 425 ms (1.63×) |
+| AVIF, lossy | 927 µs | 345 µs (0.37×) | 3.98 ms | 2.30 ms (0.58×) | 49.7 ms | 22.6 ms (0.45×) |
+| AVIF, lossless | 9.03 ms | 5.10 ms (0.57×) | 38.4 ms | 23.0 ms (0.60×) | 353 ms | 197 ms (0.56×) |
+| HEIC, lossy | 737 µs | 1.50 ms (2.03×) | 7.70 ms | 13.1 ms (1.70×) | 71.4 ms | 127 ms (1.77×) |
+| HEIC, lossless | 2.41 ms | 4.69 ms (1.94×) | 22.3 ms | 46.7 ms (2.10×) | 202 ms | 421 ms (2.09×) |
 
 Encoding:
 
 | Format | 256² Sharp | 256² codec | 1024² Sharp | 1024² codec | 4096² Sharp | 4096² codec |
 |---|---:|---:|---:|---:|---:|---:|
-| JPEG, lossy | 296 µs | 174 µs (0.59×) | 2.29 ms | 2.34 ms (1.02×) | 35.2 ms | 38.2 ms (1.09×) |
-| WebP, lossy | 3.58 ms | 7.70 ms (2.15×) | 54.1 ms | 119 ms (2.19×) | 828 ms | 1.89 s (2.28×) |
-| WebP, lossless | 57.8 ms | 69.1 ms (1.20×) | 419 ms | 512 ms (1.22×) | 5.50 s | 8.57 s (1.56×) |
-| JPEG XL, lossy | 3.64 ms | 16.4 ms (4.51×) | 19.8 ms | 115 ms (5.81×) | 247 ms | 1.81 s (7.34×) |
-| JPEG XL, lossless | 96.9 ms | 62.9 ms (0.65×) | 132 ms | 156 ms (1.18×) | 922 ms | 3.05 s (3.31×) |
-| JPEG 2000, lossy | 989 µs | 2.92 ms (2.95×) | 7.27 ms | 23.3 ms (3.20×) | 128 ms | 455 ms (3.56×) |
-| JPEG 2000, lossless | 2.02 ms | 3.01 ms (1.49×) | 21.2 ms | 24.6 ms (1.16×) | 339 ms | 453 ms (1.34×) |
-| AVIF, lossy | 228 ms | 11.1 ms (0.05×) | 3.13 s | 51.9 ms (0.02×) | 23.6 s | 705 ms (0.03×) |
-| AVIF, lossless | 248 ms | 37.6 ms (0.15×) | 3.44 s | 142 ms (0.04×) | 27.8 s | 1.59 s (0.06×) |
-| HEIC, lossy | 114 ms | 10.5 ms (0.09×) | 1.78 s | 49.3 ms (0.03×) | 28.2 s | 379 ms (0.01×) |
-| HEIC, lossless | 140 ms | 16.2 ms (0.12×) | 2.23 s | 86.8 ms (0.04×) | 34.8 s | 693 ms (0.02×) |
+| JPEG, lossy | 294 µs | 175 µs (0.60×) | 2.33 ms | 2.34 ms (1.01×) | 34.4 ms | 38.3 ms (1.11×) |
+| WebP, lossy | 3.58 ms | 7.59 ms (2.12×) | 53.9 ms | 118 ms (2.20×) | 828 ms | 1.89 s (2.28×) |
+| WebP, lossless | 57.3 ms | 75.8 ms (1.32×) | 418 ms | 522 ms (1.25×) | 5.48 s | 8.44 s (1.54×) |
+| JPEG XL, lossy | 3.65 ms | 16.1 ms (4.41×) | 19.3 ms | 112 ms (5.80×) | 241 ms | 1.77 s (7.35×) |
+| JPEG XL, lossless | 101 ms | 62.9 ms (0.63×) | 129 ms | 154 ms (1.19×) | 888 ms | 3.00 s (3.37×) |
+| JPEG 2000, lossy | 953 µs | 2.96 ms (3.11×) | 7.05 ms | 24.1 ms (3.42×) | 120 ms | 447 ms (3.71×) |
+| JPEG 2000, lossless | 2.11 ms | 2.97 ms (1.41×) | 20.6 ms | 24.9 ms (1.21×) | 315 ms | 461 ms (1.46×) |
+| AVIF, lossy | 121 ms | 10.9 ms (0.09×) | 555 ms | 50.7 ms (0.09×) | 5.08 s | 696 ms (0.14×) |
+| AVIF, lossless | 246 ms | 37.5 ms (0.15×) | 955 ms | 141 ms (0.15×) | 8.12 s | 1.57 s (0.19×) |
+| HEIC, lossy | 47.8 ms | 10.3 ms (0.21×) | 206 ms | 48.4 ms (0.23×) | 1.74 s | 366 ms (0.21×) |
+| HEIC, lossless | 65.7 ms | 16.4 ms (0.25×) | 278 ms | 87.2 ms (0.31×) | 2.37 s | 697 ms (0.29×) |
 
 The files they write:
 
@@ -938,27 +938,27 @@ The files they write:
 | JPEG XL, lossless | 27.5 KB | 29.1 KB (1.06×) | 428 KB | 453 KB (1.06×) | 6.57 MB | 16.4 MB (2.49×) |
 | JPEG 2000, lossy | 5.57 KB, 40.4 dB | 14.0 KB, 45.0 dB (2.52×) | 84.5 KB, 40.4 dB | 223 KB, 45.0 dB (2.64×) | 1.32 MB, 40.2 dB | 3.51 MB, 45.1 dB (2.67×) |
 | JPEG 2000, lossless | 41.5 KB | 41.6 KB (1.00×) | 598 KB | 598 KB (1.00×) | 8.37 MB | 8.37 MB (1.00×) |
-| AVIF, lossy | 992 B, 39.7 dB | 1.47 KB, 39.5 dB (1.51×) | 14.2 KB, 39.6 dB | 14.5 KB, 38.9 dB (1.02×) | 210 KB, 39.6 dB | 203 KB, 38.8 dB (0.97×) |
-| AVIF, lossless | 68.2 KB | 85.9 KB (1.26×) | 933 KB | 1.31 MB (1.44×) | 13.4 MB | 20.9 MB (1.56×) |
-| HEIC, lossy | 15.6 KB, 43.4 dB | 1.37 KB, 38.7 dB (0.09×) | 246 KB, 43.1 dB | 7.36 KB, 38.7 dB (0.03×) | 3.79 MB, 43.0 dB | 76.5 KB, 38.8 dB (0.02×) |
-| HEIC, lossless | 89.4 KB | 38.4 KB, 45.5 dB (0.43×) | 1.36 MB | 546 KB, 44.8 dB (0.39×) | 21.6 MB | 7.83 MB, 44.7 dB (0.36×) |
+| AVIF, lossy | 1.04 KB, 39.6 dB | 1.47 KB, 39.5 dB (1.40×) | 14.4 KB, 39.7 dB | 14.5 KB, 38.9 dB (1.01×) | 214 KB, 39.6 dB | 203 KB, 38.8 dB (0.95×) |
+| AVIF, lossless | 68.2 KB | 85.9 KB (1.26×) | 932 KB | 1.31 MB (1.44×) | 13.4 MB | 20.9 MB (1.56×) |
+| HEIC, lossy | 15.8 KB, 43.4 dB | 1.37 KB, 38.7 dB (0.09×) | 242 KB, 43.0 dB | 7.36 KB, 38.7 dB (0.03×) | 3.70 MB, 43.1 dB | 76.5 KB, 38.8 dB (0.02×) |
+| HEIC, lossless | 93.1 KB | 38.4 KB, 45.5 dB (0.41×) | 1.41 MB | 546 KB, 44.8 dB (0.38×) | 22.3 MB | 7.83 MB, 44.7 dB (0.35×) |
 
 Thumbnails:
 
 | Format | 1024² Sharp | 1024² codec | 4096² Sharp | 4096² codec |
 |---|---:|---:|---:|---:|
-| JPEG, lossy | 2.25 ms | 1.64 ms (0.73×) | 31.7 ms | 21.0 ms (0.66×) |
-| JPEG, lossless | 22.6 ms | 19.5 ms (0.86×) | 352 ms | 294 ms (0.84×) |
-| WebP, lossy | 4.69 ms | 3.52 ms (0.75×) | 73.7 ms | 31.0 ms (0.42×) |
-| WebP, lossless | 8.00 ms | 16.7 ms (2.09×) | 125 ms | 264 ms (2.12×) |
-| JPEG XL, lossy | 8.61 ms | 10.1 ms (1.17×) | 35.0 ms | 86.8 ms (2.48×) |
-| JPEG XL, lossless | 27.5 ms | 32.6 ms (1.19×) | 205 ms | 251 ms (1.22×) |
-| JPEG 2000, lossy | 1.34 ms | 3.40 ms (2.53×) | 4.04 ms | 7.62 ms (1.89×) |
-| JPEG 2000, lossless | 1.63 ms | 3.87 ms (2.38×) | 6.63 ms | 8.53 ms (1.29×) |
-| AVIF, lossy | 5.95 ms | 3.62 ms (0.61×) | 61.9 ms | 32.4 ms (0.52×) |
-| AVIF, lossless | 40.9 ms | 25.1 ms (0.61×) | 368 ms | 222 ms (0.60×) |
-| HEIC, lossy | 9.01 ms | 12.3 ms (1.36×) | 115 ms | 170 ms (1.48×) |
-| HEIC, lossless | 20.3 ms | 39.6 ms (1.95×) | 243 ms | 516 ms (2.12×) |
+| JPEG, lossy | 2.25 ms | 1.65 ms (0.73×) | 31.8 ms | 21.1 ms (0.66×) |
+| JPEG, lossless | 22.5 ms | 19.5 ms (0.87×) | 346 ms | 294 ms (0.85×) |
+| WebP, lossy | 4.67 ms | 3.46 ms (0.74×) | 73.8 ms | 29.9 ms (0.40×) |
+| WebP, lossless | 8.35 ms | 17.3 ms (2.07×) | 126 ms | 272 ms (2.15×) |
+| JPEG XL, lossy | 8.78 ms | 10.2 ms (1.16×) | 34.9 ms | 85.9 ms (2.46×) |
+| JPEG XL, lossless | 26.1 ms | 31.0 ms (1.19×) | 203 ms | 251 ms (1.24×) |
+| JPEG 2000, lossy | 1.30 ms | 3.33 ms (2.57×) | 4.21 ms | 7.45 ms (1.77×) |
+| JPEG 2000, lossless | 1.59 ms | 3.73 ms (2.35×) | 6.03 ms | 8.54 ms (1.42×) |
+| AVIF, lossy | 5.85 ms | 3.60 ms (0.62×) | 60.8 ms | 32.3 ms (0.53×) |
+| AVIF, lossless | 40.5 ms | 24.3 ms (0.60×) | 356 ms | 220 ms (0.62×) |
+| HEIC, lossy | 9.65 ms | 14.3 ms (1.48×) | 90.8 ms | 133 ms (1.46×) |
+| HEIC, lossless | 24.3 ms | 47.9 ms (1.97×) | 216 ms | 440 ms (2.04×) |
 
 
 Where a decoder does not read the file of this project, every decoder reads the file of another codec:
