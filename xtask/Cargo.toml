@@ -11,6 +11,7 @@ publish.workspace = true
 
 [dependencies]
 clap = { workspace = true }
+wic-codecs-core = { path = "../crates/wic-codecs-core" }
 
 [lints]
 workspace = true

@@ -2,6 +2,7 @@
 //!
 //! Run them with `cargo xtask <task>`; `cargo xtask --help` lists them.
 
+mod bench;
 mod bindgen;
 mod deps;
 mod util;
@@ -24,6 +25,10 @@ enum Task {
     Deps(deps::DepsArgs),
     /// Regenerates the FFI declarations of the `*-sys` crates from the headers of the native libraries.
     Bindgen(bindgen::BindgenArgs),
+    /// Gets the release of WicCodecsSharp the benchmarks compare with into `target/wic-codecs-sharp`.
+    BenchFetch(bench::FetchArgs),
+    /// Makes the result tables of the README from the last run of the benchmarks.
+    BenchReport(bench::ReportArgs),
 }
 
 /// A processor architecture the codecs are built for.
@@ -81,6 +86,8 @@ fn main() -> ExitCode {
     let result = match cli.task {
         Task::Deps(args) => deps::run(&args),
         Task::Bindgen(args) => bindgen::run(&args),
+        Task::BenchFetch(args) => bench::fetch(&args),
+        Task::BenchReport(args) => bench::report(&args),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
