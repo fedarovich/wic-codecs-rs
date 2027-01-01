@@ -452,11 +452,13 @@ mod tests {
     }
 
     #[test]
-    fn the_package_has_the_upgrade_code_of_the_format_table() {
+    fn the_package_has_the_upgrade_code_and_the_author_of_the_format_table() {
         let package = fs::read_to_string(repo_root().join("installer").join("Package.wxs"))
             .expect("installer/Package.wxs can be read");
         let code = formats::UPGRADE_CODE.to_string();
         let code = code.trim_matches(['{', '}']);
         assert!(package.contains(&format!("UpgradeCode=\"{code}\"")), "UpgradeCode is not {code}");
+        let author = formats::AUTHOR;
+        assert!(package.contains(&format!("Manufacturer=\"{author}\"")), "Manufacturer is not {author}");
     }
 }

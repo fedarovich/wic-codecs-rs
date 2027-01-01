@@ -13,7 +13,7 @@
     The code is UPGRADE_CODE of the format table (crates/wic-codecs-core/src/formats); a test of the xtask compares.
   -->
   <Package Name="$(ProductName)"
-           Manufacturer="WIC Codecs RS"
+           Manufacturer="Pavel Fedarovich"
            Version="$(ProductVersion)"
            UpgradeCode="5752EE00-C462-495D-95EB-C7EB4D4158AB"
            Scope="perUserOrMachine"

@@ -981,6 +981,6 @@ Where a decoder does not read the file of this project, every decoder reads the 
 
 ## Licence
 
-[MIT](LICENSE). The libraries the DLL links have licences of their own: see
-[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). The flavor with HEIC links libheif and libde265, which are under
-the LGPL; the flavor without links only permissively licensed code.
+[MIT](LICENSE), copyright (c) Pavel Fedarovich, 2026-2027. The libraries the DLL links have licences of their
+own: see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). The flavor with HEIC links libheif and libde265, which
+are under the LGPL; the flavor without links only permissively licensed code.

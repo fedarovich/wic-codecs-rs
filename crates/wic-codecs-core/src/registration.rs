@@ -56,7 +56,7 @@ impl RegistryEntry {
 #[must_use]
 pub fn decoder_entries(format: &Format, module_path: &str) -> Vec<RegistryEntry> {
     let clsid = format.decoder_clsid();
-    let name = format!("{} Decoder ({})", format.display_name, formats::AUTHOR);
+    let name = format!("{} Decoder ({})", format.display_name, formats::PRODUCT);
     let mut entries = Vec::new();
     add_codec(&mut entries, format, clsid, &name, module_path, formats::CATID_WIC_BITMAP_DECODERS);
     for pixel_format in format.decoder_formats {
@@ -90,7 +90,7 @@ pub fn decoder_entries(format: &Format, module_path: &str) -> Vec<RegistryEntry>
 #[must_use]
 pub fn encoder_entries(format: &Format, module_path: &str) -> Vec<RegistryEntry> {
     let clsid = format.encoder_clsid();
-    let name = format!("{} Encoder ({})", format.display_name, formats::AUTHOR);
+    let name = format!("{} Encoder ({})", format.display_name, formats::PRODUCT);
     let mut entries = Vec::new();
     add_codec(&mut entries, format, clsid, &name, module_path, formats::CATID_WIC_BITMAP_ENCODERS);
     for pixel_format in format.encoder_formats {
